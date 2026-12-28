@@ -35,6 +35,15 @@ export function splitByPlace(agents) {
   return { here, elsewhere: agents.filter((agent) => !here.includes(agent)) }
 }
 
+/**
+ * The snapshot as seen from the workspace now on screen, or null when none of its agents is known yet.
+ * Orca's own list has no shared id, but the moment an agent entered its state tells it apart.
+ */
+export function seenFrom(snapshot, listed) {
+  const known = snapshot.agents.find((agent) => listed.some((one) => one.agent === agent.kind && one.stateStartedAt === agent.since))
+  return known ? { ...snapshot, focused: true, agents: snapshot.agents.map((agent) => ({ ...agent, here: agent.place === known.place })) } : null
+}
+
 /** Groups agents under whoever started them: each starter is a station, each agent a line. The rest are yours. */
 export function groupAgents(agents) {
   const byId = idMap(agents)

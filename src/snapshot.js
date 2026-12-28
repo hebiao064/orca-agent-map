@@ -121,6 +121,7 @@ export function buildSnapshot(raw, memory, now) {
     }
     seen.state = state
     seen.dispatch = open ? dispatch.id ?? true : null
+    if (dispatch && !open) seen.settled = dispatch.id
 
     const note = current?.progress_note ? redact(current.progress_note) : null
     if (note && note !== seen.note) {
@@ -169,6 +170,7 @@ export function buildSnapshot(raw, memory, now) {
       parent: parentId !== id && ids.has(parentId) ? parentId : null,
       workspace: redact(workspace.displayName || workspace.repo),
       here: workspace.isActive === true,
+      place: raw.ps.worktrees.indexOf(workspace),
       task: agent.taskTitle ? redact(agent.taskTitle).slice(0, 160) : null,
       say: (state === 'busy' && steps.at(-1)?.text) || (state === 'fail' && failureOf(dispatch)) || firstLine(agent.lastAssistantMessage),
       tool,

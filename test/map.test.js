@@ -1,6 +1,6 @@
 import { assert, test } from 'orca/testing'
 import { textFor } from '../src/shared/text.js'
-import { countAgents, layout, splitByPlace } from '../src/panel/layout.js'
+import { countAgents, layout, seenFrom, splitByPlace } from '../src/panel/layout.js'
 import { colourPicker, drawCard, drawMap } from '../src/panel/map.js'
 import { LOGOS, SPRITE, TOOL_LOGOS } from '../src/panel/logos.js'
 import { agent, atHome, atStore, crowd, demo, finished, nowhere, one as single, solo, urgent } from './fixture.js'
@@ -148,6 +148,15 @@ test('shows the team of the workspace on screen, wherever its agents work', () =
   // A dispatched agent in a workspace of its own still belongs to its coordinator's team.
   const team = [agent('boss'), agent('a', { parent: 'boss', here: true }), agent('b', { parent: 'boss' }), agent('c')]
   assert.deepEqual(ids(splitByPlace(team).here), ['a', 'b', 'boss'])
+})
+
+test('follows a switch of workspaces from what it already knows', () => {
+  const store = atStore('zh', NOW)
+  const listed = (id) => store.agents.filter((one) => one.id === id).map((one) => ({ agent: one.kind, stateStartedAt: one.since }))
+  assert.deepEqual(seenFrom(store, listed('trip')), atHome('zh', NOW))
+  // An empty workspace, or an agent it has not read yet: only a read can tell.
+  assert.equal(seenFrom(store, []), null)
+  assert.equal(seenFrom(store, [{ agent: 'claude', stateStartedAt: NOW + 1 }]), null)
 })
 
 test('draws every logo it refers to, from inside the plugin', () => {

@@ -61,7 +61,7 @@ export function crowd(lang, now) {
 }
 
 /** The same agents with one workspace on screen. */
-export const placed = (snapshot, workspace) => ({ ...snapshot, focused: true, agents: snapshot.agents.map((one) => ({ ...one, here: one.workspace === workspace })) })
+export const placed = (snapshot, workspace) => ({ ...snapshot, focused: true, agents: snapshot.agents.map((one) => ({ ...one, place: one.workspace, here: one.workspace === workspace })) })
 export const atStore = (lang, now) => placed(demo(lang, now), 'store-app')
 export const atHome = (lang, now) => placed(demo(lang, now), 'personal')
 export const nowhere = (lang, now) => placed(demo(lang, now), 'empty')

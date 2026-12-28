@@ -34,22 +34,25 @@ export function createReader({ run = runCli, now = Date.now, load = async () => 
   let workersAt = -Infinity
   let known = ''
   let pending = null
+  let last = null
   const dispatches = new Map()
   const readAt = new Map()
 
-  async function readDispatches(ps) {
-    const rows = rowsOf(ps)
-    const key = rows.map(({ agent }) => `${agent.paneKey}:${agent.state}`).join()
-    if (now() - workersAt > WORKERS_EVERY || key !== known) {
-      // The map still works without orchestration data; it only loses past parents and notes.
-      workers = (await run(READS.workers).catch(() => ({ workers }))).workers ?? []
-      workersAt = now()
-      known = key
+  async function readWorkers() {
+    // The map still works without orchestration data; it only loses past parents and notes.
+    workers = (await run(READS.workers).catch(() => ({ workers }))).workers ?? []
+    workersAt = now()
+  }
+
+  async function readDispatches(rows) {
+    const tasks = new Set()
+    for (const [id, { taskId, dispatchId, dispatchStatus }] of dispatchesByAgent(rows, workers)) {
+      const have = dispatches.get(taskId)
+      // Orca stops an idle worker after a few minutes. What was handed in before that is remembered, not read again.
+      if (!have && dispatchId && dispatchStatus === 'completed' && memory[id]?.settled === dispatchId) dispatches.set(taskId, { id: dispatchId, status: dispatchStatus })
+      else if (!have || (have.status === 'dispatched' && now() - readAt.get(taskId) > NOTES_EVERY)) tasks.add(taskId)
     }
-    const due = [...new Set([...dispatchesByAgent(rows, workers).values()].map((worker) => worker.taskId))].filter((task) => {
-      const have = dispatches.get(task)
-      return !have || (have.status === 'dispatched' && now() - readAt.get(task) > NOTES_EVERY)
-    })
+    const due = [...tasks]
     // Three at a time, so opening the panel never starts a burst of processes.
     const next = async () => {
       for (let task = due.shift(); task; task = due.shift()) {
@@ -63,18 +66,27 @@ export function createReader({ run = runCli, now = Date.now, load = async () => 
 
   async function read() {
     memory ??= (await load()) ?? {}
-    const ps = await run(READS.agents)
-    await readDispatches(ps)
+    const old = now() - workersAt > WORKERS_EVERY
+    const [ps] = await Promise.all([run(READS.agents), old && readWorkers()])
+    const rows = rowsOf(ps)
+    const key = rows.map(({ agent }) => `${agent.paneKey}:${agent.state}`).join()
+    if (key !== known && !old) await readWorkers()
+    known = key
+    await readDispatches(rows)
     const snapshot = buildSnapshot({ ps, workers, dispatches }, memory, now())
     const kept = JSON.stringify(memory, (key, value) => (key === 'at' ? undefined : value))
     if (kept !== saved) {
       saved = kept
       await save(memory)
     }
-    return snapshot
+    return (last = snapshot)
   }
 
-  return { read: () => (pending ??= read().finally(() => (pending = null))) }
+  return {
+    read: () => (pending ??= read().finally(() => (pending = null))),
+    /** What the last read found, or null. Kept in memory only. */
+    last: () => last
+  }
 }
 
 export default function activate(orca) {
@@ -82,5 +94,5 @@ export default function activate(orca) {
     load: () => orca.storage.get('seen'),
     save: (memory) => orca.storage.set('seen', memory)
   })
-  orca.panels.handle('map.read', () => reader.read())
+  orca.panels.handle('map.read', (input) => (input?.last ? reader.last() : reader.read()))
 }

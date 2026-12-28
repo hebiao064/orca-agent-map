@@ -1,5 +1,5 @@
 import { textFor } from '../shared/text.js'
-import { NARROW, countAgents, layout, splitByPlace } from './layout.js'
+import { NARROW, countAgents, layout, seenFrom, splitByPlace } from './layout.js'
 import { colourPicker, drawCard, drawMap, esc } from './map.js'
 import { SPRITE } from './logos.js'
 import { createRefresher } from './refresh.js'
@@ -7,7 +7,7 @@ import { createRefresher } from './refresh.js'
 const MINUTE = 60_000
 /** Minutes between timed reads; 0 reads only when something happens. */
 const INTERVALS = [1, 5, 15, 30, 0]
-const LOOK = 3_000
+const LOOK = 1_000
 const app = document.getElementById('app')
 const tools = document.getElementById('tools')
 const live = document.getElementById('live')
@@ -161,15 +161,25 @@ async function look() {
   const answer = await orca.host.call('agents.list').catch(() => null)
   if (!answer) return
   const next = answer.agents.map((agent) => agent.sessionId ?? agent.terminalId ?? agent.title).sort().join()
-  if (onScreen !== null && next !== onScreen) refresher.activity(true)
+  if (onScreen !== null && next !== onScreen) {
+    // Usually these agents are already known, so the map moves at once and the read only confirms it.
+    const moved = snapshot && seenFrom(snapshot, answer.agents)
+    if (moved) {
+      snapshot = moved
+      render()
+    }
+    refresher.activity(true)
+  }
   onScreen = next
 }
 
 tools.addEventListener('click', (event) => {
   const button = event.target.closest('#refresh')
   if (!button) return
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) button.firstChild.animate({ rotate: ['0deg', '360deg'] }, { duration: 600, easing: 'ease-in-out' })
-  refresher.now()
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const turning = still ? null : button.firstChild.animate({ rotate: ['0deg', '360deg'] }, { duration: 600, easing: 'ease-in-out', iterations: Infinity })
+  // Turns until the read is done, then finishes its round.
+  refresher.now().then(() => turning?.effect.updateTiming({ iterations: turning.effect.getComputedTiming().currentIteration + 1 }))
 })
 tools.addEventListener('change', (event) => {
   interval = Number(event.target.value)
@@ -234,10 +244,15 @@ setInterval(render, 20_000)
 setInterval(look, LOOK)
 
 const stored = (key) => orca.storage.get(key).catch(() => null)
-scope = (await stored('scope')) ?? scope
-const minutes = await stored('interval')
+const before = orca.plugin.request('map.read', { last: true }).catch(() => null)
+const [shown, minutes] = await Promise.all([stored('scope'), stored('interval')])
+scope = shown ?? scope
 if (INTERVALS.includes(minutes)) interval = minutes
 refresher.setEvery(interval ? interval * MINUTE : Infinity)
 await readLanguage()
 look()
+// The map as it was when the panel was last open, while the first read runs.
+const last = await before
+snapshot ??= last
+if (snapshot) render()
 await refresher.now()

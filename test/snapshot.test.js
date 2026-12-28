@@ -91,6 +91,32 @@ test('runs only commands that read', async () => {
   assert.deepEqual(ran, ['worktree ps', 'orchestration worker-list', 'orchestration dispatch-show'])
 })
 
+test('reads a handed-in dispatch once, even after the worker was stopped', async () => {
+  const kept = {}
+  const agents = [row('lead', { state: 'done' }), row('a', { state: 'done' }), row('b')]
+  const status = { a: 'completed', b: 'dispatched' }
+  const start = () => {
+    const asked = []
+    const run = async (args) => {
+      if (args[0] === 'worktree') return ps(...agents)
+      if (args[1] === 'worker-list') return { workers: ['a', 'b'].map((id) => ({ ...worker(id), dispatchId: `ctx-${id}`, dispatchStatus: status[id] })) }
+      const id = args[3].slice('task-'.length)
+      asked.push(id)
+      return { dispatch: dispatch({ id: `ctx-${id}`, status: status[id] }) }
+    }
+    const reader = createReader({ run, now: () => NOW, load: async () => structuredClone(kept.memory), save: async (memory) => void (kept.memory = structuredClone(memory)) })
+    return { reader, asked }
+  }
+  const first = start()
+  assert.equal(first.reader.last(), null)
+  const before = await first.reader.read()
+  assert.deepEqual(first.asked, ['a', 'b'])
+  assert.equal(first.reader.last(), before)
+  const second = start()
+  assert.deepEqual(await second.reader.read(), before)
+  assert.deepEqual(second.asked, ['b'])
+})
+
 test('takes an estimate from the workspace note of a lone agent', () => {
   const clock = (ms) => new Date(ms).toTimeString().slice(0, 5)
   const note = (at, ...agents) => {
