@@ -7,7 +7,7 @@ now, which tools it uses, and roughly how long is left. 中文说明在后半部
 
 - Each coordinator is a station and each agent it started is a line from it. An agent you opened
   yourself is a short line of its own. Subagents are thin branches.
-- Waiting, failed, late and busy agents come first, whoever started them.
+- Waiting, failed, late and busy agents come first, whoever started them. Your own finished agents fold into one row beside a coordinator's work.
 - The river is now. The track beyond it is the time left; longer means longer, but not to scale.
 - Orange `?`: waiting for you. Red `×`: failed. Orange dots: late. Check mark: finished. Dash: stopped.
 - An agent that gave no estimate says **No estimate**. The map never guesses one.
@@ -75,7 +75,7 @@ orca plugin test .
 右侧栏里的 agent 地铁图：谁派了谁、各自在做什么、在用什么工具、大概还要多久。
 
 - 总管是车站，它派出的每个 agent 是从车站出来的一条线；你自己开的 agent 是单独的短线。subagent 是细支线。
-- 等你回复、失败、晚点和正在忙的排在前面，不管是谁派的。
+- 等你回复、失败、晚点和正在忙的排在前面，不管是谁派的。有总管时，你自己开的、已经结束的收成一行，点开再看。
 - 河是"现在"，河右边的线是剩余时间。越久越长，但不严格按比例。
 - 橙色问号是在等你回复，红叉是失败，橙色虚线是晚点，对勾是完成，横线是中断。
 - 没报时间的写"没报预计时间"，不替它猜。

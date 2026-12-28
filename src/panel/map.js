@@ -214,7 +214,7 @@ export function drawMap(m, t, colours, selected) {
   }
   for (const one of m.folds) {
     const left = one.left ?? m.flow / 2 + m.riverAt(one.y) + 10
-    labels.push({ y: one.y, html: `<button type="button" class="lb more" data-fold="${esc(one.key)}" aria-expanded="${one.open}" style="left:${left}px;top:${one.y}px">${one.open ? t.less : t.more(one.count)}</button>` })
+    labels.push({ y: one.y, html: `<button type="button" class="lb more" data-fold="${esc(one.key)}" aria-expanded="${one.open}" style="left:${left}px;top:${one.y}px">${one.open ? t.less : one.key === 'own' && m.stations.length ? t.others(one.count) : t.more(one.count)}</button>` })
   }
   labels.sort((a, b) => a.y - b.y)
   return `<svg class="m" width="${m.W}" height="${m.height}" viewBox="0 0 ${m.W} ${m.height}" aria-hidden="true">${background(m, t)}${art}</svg>${labels.map(({ html }) => html).join('')}`

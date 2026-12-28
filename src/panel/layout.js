@@ -57,7 +57,7 @@ function fold(lines, key, now, open, most = SHOWN) {
   const over = sorted.filter((agent) => agent.state === 'done' || agent.state === 'stopped')
   const recent = over.filter((agent) => now - agent.since < RECENT)
   // Folding a single line would save nothing.
-  const keep = new Set(recent.length === over.length && over.length <= most + 1 ? over : recent.slice(0, most))
+  const keep = new Set(recent.length === over.length && most > 0 && over.length <= most + 1 ? over : recent.slice(0, most))
   const shown = sorted.filter((agent) => !over.includes(agent) || keep.has(agent))
   return { shown, hidden: sorted.length - shown.length, open: false }
 }
@@ -82,9 +82,10 @@ export function layout(snapshot, width, { now = snapshot.at, open = new Set(), f
   groups.sort((a, b) => pressing(a.lines, now) - pressing(b.lines, now) || b.lines.length - a.lines.length)
   // With several coordinators, finished work gives way so that the next one's busy lines stay near the top.
   const most = groups.length > 1 ? 1 : SHOWN
-  const folded = (lines, key) => ({ ...fold(lines, key, now, open, most), folds: fold(lines, key, now, new Set(), most).hidden > 0 })
-  const sections = groups.map((group) => ({ ...group, ...folded(group.lines, group.hub.id) }))
-  const mine = folded(own, 'own')
+  const folded = (lines, key, most) => ({ ...fold(lines, key, now, open, most), folds: fold(lines, key, now, new Set(), most).hidden > 0 })
+  const sections = groups.map((group) => ({ ...group, ...folded(group.lines, group.hub.id, most) }))
+  // Beside a coordinator's work, your own finished agents are off the main line, so they fold into one row.
+  const mine = folded(own, 'own', groups.length ? 0 : SHOWN)
   const widest = Math.max(1, ...sections.map(({ shown }) => shown.length))
   const hubs = groups.length > 0
   const g = {
@@ -106,6 +107,7 @@ export function layout(snapshot, width, { now = snapshot.at, open = new Set(), f
   const stations = []
   const folds = []
   let y = g.hubY
+  let bendAt = null
 
   const place = (agent, place, nested = []) => {
     const row = { agent, y, subs: [], ...place }
@@ -168,9 +170,12 @@ export function layout(snapshot, width, { now = snapshot.at, open = new Set(), f
       const passing = back.length ? xOf(front.length) : 0
       placeOwn(mineActive, passing)
     }
+    // The river and the trunk each bend once, so the finished lines need a little more room above them.
+    if (!S && back.length && front.length) y += 40
     // The trunk steps sideways once, where the ended lines begin and there is room for a clean bend.
     const last = rows.at(-1)
     if (!S && back.length && front.length && last.group === section.hub.id && y - last.y > 112) at.bend = { y: last.y + 24, by: 44 }
+    if (i === sections.length - 1 && back.length && front.length) bendAt = rows.length
     placeLines(back)
     foldRow(section.hub.id, section)
   })
@@ -184,10 +189,13 @@ export function layout(snapshot, width, { now = snapshot.at, open = new Set(), f
   // Room for the river to bend between the busy lines and the finished ones.
   else if (tail > 0 && !S) y += 28
   if (!hubs) mineOver.forEach((agent) => place(agent, { group: 'own', from: S ? 14 : g.edge }))
+  if (hubs && mine.hidden) y += S ? 10 : 16
   foldRow('own', mine)
 
   const height = Math.max(y - (S ? 18 : 6), g.hubY + 90, fill)
-  const shift = !S && tail > 0 && rows[tail] ? { y: rows[tail].y - 94, by: hubs ? -54 : -40 } : null
+  // Finished lines are drawn left of the river, so beside a coordinator's it bends away from them.
+  const turn = bendAt ?? tail
+  const shift = !S && turn > 0 && rows[turn] ? { y: rows[turn].y - 94, by: bendAt !== null ? 44 : hubs ? -54 : -40 } : null
   const riverAt = (v) => (shift && v > shift.y + 40 ? g.river + shift.by : g.river)
   const lengthAt = (v, ms) => lengthFor(ms, S ? 18 : 34, width - riverAt(v) - g.flow / 2 - (S ? 18 : 44))
   return { ...g, rows, stations, folds, height, shift, riverAt, lengthAt, now }

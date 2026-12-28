@@ -108,3 +108,21 @@ test('busy and waiting agents come before finished ones, whoever started them', 
   }
   assert.equal(layout(urgent('zh', NOW), 280, { now: NOW }).rows[0].agent.id, 'trip')
 })
+
+test('folds finished agents that are not on the main line', () => {
+  const side = (over) => [agent('s1', { state: 'done', since: NOW - 1000 }), agent('s2', { state: 'stopped', since: NOW - 1000 }), agent('s3', { state: 'fail', since: NOW - 1000, ...over })]
+  const snapshot = { at: NOW, agents: [...demo('zh', NOW).agents, ...side()] }
+  for (const width of [280, 800]) {
+    const { map, html } = draw(snapshot, width, 'zh')
+    const own = map.rows.filter(({ group }) => group === 'own').map((row) => row.agent.id)
+    // A failure still needs a look, so it is never folded away.
+    assert.deepEqual(own.sort(), ['s3', 'trip'])
+    assert.match(html, /其他 3 个已结束/)
+    assert.ok(map.rows.some((row) => row.agent.id === 'copy'), 'the main line keeps its recent finished work')
+    const all = layout(snapshot, width, { now: NOW, open: new Set(['own']) })
+    assert.equal(all.rows.filter(({ group }) => group === 'own').length, 5)
+    assert.ok(all.folds.some(({ key, open }) => key === 'own' && open))
+  }
+  // With no coordinator there is no main line, so recent finished work stays.
+  assert.equal(layout(solo('zh', NOW), 280, { now: NOW }).rows.length, 8)
+})
