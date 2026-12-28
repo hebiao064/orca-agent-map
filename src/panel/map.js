@@ -71,6 +71,8 @@ export function colourPicker() {
   }
 }
 
+const missed = ({ eta, start, since }, t, now) => t.missed(eta - (start ?? since), now - (start ?? since))
+
 export function timeText(agent, t, now) {
   const for_ = Math.max(0, now - agent.since)
   if (agent.state === 'wait') return t.waiting(for_)
@@ -78,7 +80,7 @@ export function timeText(agent, t, now) {
   if (agent.state === 'stopped') return t.stopped(for_)
   if (agent.state === 'done') return t.finished(for_)
   if (agent.eta === null) return t.running(Math.max(0, now - (agent.start ?? agent.since)))
-  return isLate(agent, now) ? t.over(now - agent.eta) : t.left(agent.eta - now)
+  return isLate(agent, now) ? missed(agent, t, now).join('') : t.left(agent.eta - now)
 }
 
 const soft = (colour, percent) => `color-mix(in srgb,${colour} ${percent}%,var(--land))`
@@ -148,7 +150,7 @@ function drawRow(m, row, colours, t, selected) {
   const stop = river + half + length
   let art = line(path, 'var(--land)', m.stroke + m.casing)
   if (length) art += line(`M${river} ${y}H${stop}`, soft(colour, 34), m.stroke) + `<circle class="st" cx="${stop}" cy="${y}" r="${S ? 5 : 6.5}" style="stroke:${colour}" stroke-width="2.5"/>`
-  else if (!over) art += line(`M${river + (S ? 17 : 22)} ${y}h${S ? 32 : 84}`, late ? 'var(--wait)' : soft(colour, 60), S ? 3 : 5, `1 ${S ? 8 : 10}`)
+  else if (!over) art += line(`M${river + (S ? 17 : 22)} ${y}h${S ? 32 : 84}`, soft(colour, 60), S ? 3 : 5, `1 ${S ? 8 : 10}`)
   let labels = ''
 
   if (row.subs.length) {
@@ -166,9 +168,11 @@ function drawRow(m, row, colours, t, selected) {
       art += `<rect${subOver ? '' : ' class="lamp"'} x="${river - (S ? 5 : 7)}" y="${sub.y - 3.5}" width="${S ? 10 : 14}" height="7" rx="3.5" fill="${sub.state === 'wait' ? 'var(--wait)' : subOver ? soft(colour, 45) : colour}"/>`
       if (known && !subOver) art += `<circle class="st" cx="${tip}" cy="${sub.y}" r="3.5" style="stroke:${colour}" stroke-width="2"/>`
       const left = tip + (S ? 9 : 11)
+      const fits = (time) => textWidth(sub.name) + textWidth(time) + 40 <= m.W - left
       let time = sub.agent && (subOver || sub.state === 'wait') ? timeText(sub, t, now) : known ? t.subLeft(sub.eta - now) : t.running(now - (sub.start ?? now))
+      if (subLate && !subOver && sub.state !== 'wait' && fits(missed(sub, t, now).join(''))) time = missed(sub, t, now).join('')
       // How long it has run matters less than what it is, so the name wins the space.
-      if (sub.state !== 'wait' && !known && textWidth(sub.name) + textWidth(time) + 40 > m.W - left) time = ''
+      if (sub.state !== 'wait' && !known && !fits(time)) time = ''
       const target = sub.agent ? sub.id : agent.id
       labels += `<button type="button" class="lb sub ${selected === agent.id || selected === target ? 'on' : ''}" tabindex="${sub.agent ? 0 : -1}" data-id="${esc(target)}" title="${esc(sub.name)}" style="left:${left}px;top:${sub.y - 9}px;max-width:${m.W - left - 8}px">${sub.agent ? logo(sub.kind) : ''}${sub.tool && !(S && sub.agent) ? icon(sub.tool) : ''}<b>${esc(sub.name)}</b>${time ? `<em>${time}</em>` : ''}</button>${sub.agent ? info(sub, m.W - 4, sub.y - 12, t, selected) : ''}`
     }
@@ -191,10 +195,11 @@ function drawRow(m, row, colours, t, selected) {
 
   const left = over && !S ? from + 8 : river + half + (S ? 10 : 16)
   const width = over && !S ? river - half - left - 6 : m.W - left - (S ? 8 : 14)
-  const time = `<span class="tm${late ? ' late' : ''}">${timeText(agent, t, now)}</span>`
+  // Its two halves break onto separate rows whole.
+  const time = `<span class="tm">${late ? missed(agent, t, now).map((half) => `<i>${half}</i>`).join('') : timeText(agent, t, now)}</span>`
   const took = !S && agent.state === 'done' && agent.start ? t.took(agent.since - agent.start) : ''
   // Beside a running train the time shares the name's line; everywhere else it needs a line of its own.
-  const inline = !S && !over
+  const inline = !S && !over && !late
   let space = width
   const fitting = agent.tools.filter((tool) => (space -= 30 + (!S || tool === agent.tool ? textWidth(t.tool(tool), 12.5) : 0)) > -10)
   const tools = agent.state === 'busy' && fitting.length
@@ -248,14 +253,16 @@ export function drawCard(agent, all, t, now, colour, note = agent.closed ? t.clo
   const started = all.filter((one) => one.parent === agent.id).length
   const row = (name, value) => (value ? `<dt>${name}</dt><dd>${value}</dd>` : '')
   const spent = agent.start ? (ended(agent.state) ? agent.since : now) - agent.start : null
-  const timing = ended(agent.state)
+  const timing = isLate(agent, now)
+    ? []
+    : ended(agent.state)
     ? [spent > 0 ? t.took(spent, agent.plan) : '']
     : [spent >= 0 && spent !== null ? t.elapsed(spent) : '', agent.plan ? t.plan(agent.plan) : t.noPlan].filter(Boolean)
   const steps = agent.steps.filter((text, i) => i < agent.steps.length - 1 || text !== agent.say).slice(-5)
   // Its predecessors, with what stopped each of them.
   const earlier = agent.before.map((one) => `${esc([agentName(one.kind), one.name === agent.name ? '' : one.name].filter(Boolean).join(' · '))}<br><span class="when">${[timeText(one, t, now), esc(one.say)].filter(Boolean).join(t.lang === 'en' ? ': ' : '：')}</span>`).join('<br>')
   return `<h2>${logo(agent.kind)}<span>${esc(agent.name)}</span><button type="button" class="plain" data-close>${t.close}</button></h2>
-<p class="when ${agent.state}${isLate(agent, now) ? ' wait' : ''}">${timeText(agent, t, now)}</p>${note ? `<p class="when">${note}</p>` : ''}
+<p class="when ${agent.state}">${timeText(agent, t, now)}</p>${note ? `<p class="when">${note}</p>` : ''}
 ${agent.say || steps.length ? `<ol style="--c:${colour}">${steps.map((text) => `<li>${esc(text)}</li>`).join('')}${agent.say ? `<li class="last">${esc(agent.say)}</li>` : ''}</ol>` : ''}
 <dl>${row(t.task, agent.task && agent.task !== agent.name ? esc(agent.task) : '')}${started ? row(t.map, t.dispatched(started)) : ''}${row(t.before, earlier)}${row(t.timing, timing.join(t.lang === 'en' ? ', ' : '，'))}${row(t.tools, agent.tools.map((tool) => esc(tool === agent.tool ? t.using(t.tool(tool)) : t.tool(tool))).join(t.lang === 'en' ? ', ' : '、'))}${row(t.where, esc(agent.workspace))}${row(t.type, esc(`${agentName(agent.kind)} ${agent.chat ? t.chat : t.terminal}`))}${row(t.by, parent && esc(parent.name))}</dl>`
 }

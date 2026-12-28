@@ -78,6 +78,7 @@ button { font: inherit; color: inherit; }
 .lb .tm { flex: none; font-size: 13px; font-weight: 500; white-space: nowrap; }
 .lb .x { display: block; margin-top: 20px; }
 .lb .x .tm { display: block; font-size: 12px; white-space: normal; }
+.tm i { display: inline-block; font-style: normal; white-space: pre; }
 .lb.tight .x { margin-top: 0; }
 .lb .p { display: block; color: var(--dim); white-space: nowrap; }
 .lb.wait .tm { color: var(--wait-text); }

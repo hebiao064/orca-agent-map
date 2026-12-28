@@ -23,9 +23,9 @@ test('writes times as full phrases', () => {
   const zh = textFor('zh')
   assert.equal(zh.waiting(12 * M), '已等待 12 分钟')
   assert.equal(zh.left(70 * M), '还需约 1 小时 10 分钟')
-  assert.equal(zh.over(5 * M), '已晚点 5 分钟')
+  assert.equal(zh.missed(39 * M, 44 * M).join(''), '预计 39 分钟，已进行 44 分钟')
   assert.equal(zh.running(0), '刚刚开始')
-  assert.equal(zh.over(0), '已晚点不到 1 分钟')
+  assert.equal(zh.missed(0, 5 * M).join(''), '预计不到 1 分钟，已进行 5 分钟')
   assert.equal(textFor('en').waiting(12 * M), 'Waiting 12 min')
 })
 

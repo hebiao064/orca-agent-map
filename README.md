@@ -15,7 +15,7 @@ In this example, **Payment flow** has been waiting 12 minutes for an answer. Cli
 
 By default you see the current workspace and its teams, including teammates working elsewhere. If the line at the top turns orange, someone in another workspace needs you. Click it to see everyone.
 
-The river marks the present. Track to the right shows roughly how much time is left. Orange dots mean the estimate has passed. A red × means failure, a check means done and a dash means stopped. A small gray × or dash partway along a line means that agent didn’t finish and another one took over. Point at a task and click ⓘ for details, such as why the first one stopped. Agents you start yourself get separate lines. Thin branches are subagents, which disappear when Orca stops listing them.
+The river marks the present. Track to the right shows roughly how much time is left. Once an estimate has passed, you see it next to how long the agent has really been running. A red × means failure, a check means done and a dash means stopped. A small gray × or dash partway along a line means that agent didn’t finish and another one took over. Point at a task and click ⓘ for details, such as why the first one stopped. Agents you start yourself get separate lines. Thin branches are subagents, which disappear when Orca stops listing them.
 
 ## Install
 
@@ -77,7 +77,7 @@ Agent logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (Copyr
 
 默认只画当前工作区和同一团队的 agent，派到别处的队友也能看见。顶部那行字变橙色，说明其他工作区有人等你，点一下就能看全部。
 
-河是现在，右边的线越长，预计还要等得越久，长度只看个大概。橙色虚线表示晚点，红叉是失败，对勾是完成，横杠是中断。线中间有个灰色小叉或横杠，说明前一个 agent 没做完，由另一个接手了。鼠标移到任务上，点右边的 ⓘ 能看到原因和其他详情。名字前的图标能认出 Claude、Codex 或 Grok。自己开的 agent 单独走一条线，细岔线是子任务，Orca 不再列出它时，图上也就看不到了。
+河是现在，右边的线越长，预计还要等得越久，长度只看个大概。超过预计时间的，会同时写出预计多久和已经进行了多久。红叉是失败，对勾是完成，横杠是中断。线中间有个灰色小叉或横杠，说明前一个 agent 没做完，由另一个接手了。鼠标移到任务上，点右边的 ⓘ 能看到原因和其他详情。名字前的图标能认出 Claude、Codex 或 Grok。自己开的 agent 单独走一条线，细岔线是子任务，Orca 不再列出它时，图上也就看不到了。
 
 [安装命令](#install)需要 Orca 1.4.248 或更新版本。核对权限后，照 Orca 给的命令批准。界面默认跟随 Orca，底部能切换中英文。
 

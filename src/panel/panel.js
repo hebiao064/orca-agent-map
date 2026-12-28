@@ -44,7 +44,7 @@ function scopeLink(t, now, { others, whole }, look = 'scope') {
 
 function header(t, now, view) {
   const c = countAgents(view.shown, now)
-  const notes = [c.latest ? t.latest(c.latest) : '', c.late ? `<span class="late">${t.overCount(c.late)}</span>` : ''].filter(Boolean)
+  const notes = [c.latest ? t.latest(c.latest) : ''].filter(Boolean)
   const stale = failing ? `<p class="late">${t.stale(now - snapshot.at)} <button type="button" class="plain" data-retry>${t.retry}</button></p>` : ''
   return `<header class="head"><h1>${t.title(c)}</h1>${stale || (notes.length ? `<p>${notes.join(t.lang === 'en' ? ', ' : '，')}</p>` : '')}${scopeLink(t, now, view)}</header>`
 }
@@ -109,7 +109,7 @@ function placeOf(map, agent) {
   const row = map.rows.find((one) => one.agent.id === agent.id) ?? map.rows.find((one) => one.subs.some((sub) => sub.id === agent.id))
   if (!row) return { left: map.S ? 10 : 40, top: (map.stations.find(({ hub }) => hub.id === agent.id)?.y ?? map.hubY) + 18 }
   const last = row.subs.at(-1)
-  const under = last ? last.y + 18 : row.y + (map.S ? 58 : agent.state === 'busy' ? 44 : 36)
+  const under = last ? last.y + 18 : row.y + row.under
   return { left: map.S ? 10 : Math.min(map.riverAt(row.y) + map.flow / 2 + 16, map.W - 286), top: under }
 }
 

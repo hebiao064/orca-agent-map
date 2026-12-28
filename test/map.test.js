@@ -41,7 +41,7 @@ test('survives one agent, none, and a parent loop', () => {
 
 test('puts what needs you first and folds old finished work', () => {
   const { rows, folds } = layout(crowd('en', NOW), 800, { now: NOW })
-  // Waiting, failed and late lead the list however many agents there are.
+  // Waiting, failed and past the estimate lead the list however many agents there are.
   assert.deepEqual(rows.slice(0, 3).map(({ agent }) => agent.id), ['pay', 'ship', 'data'])
   assert.ok(folds.some((one) => one.count > 0))
   const all = layout(crowd('en', NOW), 800, { now: NOW, open: new Set(['lead']) })
@@ -50,7 +50,7 @@ test('puts what needs you first and folds old finished work', () => {
 
 test('a resting coordinator is not counted as finished or busy', () => {
   const c = countAgents(demo('en', NOW).agents, NOW)
-  assert.deepEqual([c.wait, c.busy, c.fail, c.late], [1, 3, 1, 1])
+  assert.deepEqual([c.wait, c.busy, c.fail], [1, 3, 1])
 })
 
 test('escapes what agents write', () => {
@@ -72,7 +72,15 @@ test('shows how long an agent has run when it gave no estimate', () => {
   assert.match(html, /已进行 8 分钟/)
   assert.doesNotMatch(html, /还需约/)
   assert.match(drawCard(trip, [trip], textFor('zh'), NOW, 'red'), /没报预计时间/)
-  assert.match(draw(demo('zh', NOW), 280, 'zh').html, /已晚点 5 分钟/)
+})
+
+test('past its estimate, an agent shows both the estimate and the time it has really run', () => {
+  for (const width of [280, 500, 800]) {
+    assert.match(draw(demo('zh', NOW), width, 'zh').html, /预计 39 分钟，<\/i><i>已进行 44 分钟/)
+    assert.doesNotMatch(draw(demo('en', NOW), width, 'en').html, /\blate\b/)
+  }
+  const data = demo('en', NOW).agents.find((one) => one.id === 'data')
+  assert.match(drawCard(data, [data], textFor('en'), NOW, 'red'), /Estimated 39 min, running for 44 min/)
 })
 
 test('coordinators are the topmost start, and nothing stands for you', () => {

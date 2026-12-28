@@ -8,6 +8,7 @@ const SHOWN = 3
 const SUBS = 5
 
 export const ended = (state) => state === 'done' || state === 'fail' || state === 'stopped'
+/** Past the estimate it gave. The map then shows the estimate next to how long it has really taken. */
 export const isLate = (agent, now) => agent.state === 'busy' && agent.eta !== null && agent.eta < now
 
 function order(a, b, now) {
@@ -92,8 +93,8 @@ export function textWidth(text, size = 12) {
 
 const showsTools = (agent) => agent.state === 'busy' && agent.tools.length > 0
 /** Room for a name, a time and perhaps a row of tools. Nothing else is written on the map. */
-function heights(agent, S) {
-  if (showsTools(agent)) return S ? 96 : 80
+function heights(agent, S, under) {
+  if (agent.state === 'busy') return under + (S ? 36 : 34)
   if (agent.state === 'done') return S ? 66 : 84
   return S ? 74 : 70
 }
@@ -134,12 +135,15 @@ export function layout(snapshot, width, { now = snapshot.at, open = new Set(), f
   const place = (agent, place, nested = []) => {
     const row = { agent, y, subs: [], ...place }
     // At the very narrowest a time can take two lines.
-    y += heights(agent, S) + (width < 250 ? 18 : 0)
+    // How far its words reach below the line. Two times need a second row, except where the panel is wide enough for both.
+    const second = isLate(agent, now) && (!S || width < 420) ? 20 : 0
+    row.under = (S ? 40 : 26) + (showsTools(agent) ? 20 : 0) + second
+    y += heights(agent, S, row.under) + (width < 250 ? 18 : 0)
     const branches = [
       ...(ended(agent.state) ? [] : agent.subs.map((sub) => ({ ...sub, state: sub.wait ? 'wait' : 'busy' }))),
       ...nested.map((one) => ({ ...one, agent: true }))
     ]
-    const first = row.y + (S ? 64 : 50) + (showsTools(agent) ? 20 : 0)
+    const first = row.y + row.under + 24
     branches.slice(0, SUBS).forEach((sub, i) => row.subs.push({ ...sub, y: first + i * 28 }))
     if (branches.length) y += row.subs.length * 28 + 18
     if (branches.length > SUBS) {
@@ -228,7 +232,7 @@ export function layout(snapshot, width, { now = snapshot.at, open = new Set(), f
 export function countAgents(agents, now) {
   const { groups } = groupAgents(agents)
   const hubs = new Set(groups.map(({ hub }) => hub.id))
-  const c = { wait: 0, busy: 0, fail: 0, late: 0, latest: 0 }
+  const c = { wait: 0, busy: 0, fail: 0, latest: 0 }
   let hubBusy = false
   for (const agent of agents) {
     // Coordinators are stations, not trains, so the count matches the trains on the map.
@@ -237,8 +241,7 @@ export function countAgents(agents, now) {
       continue
     }
     if (agent.state in c) c[agent.state]++
-    if (isLate(agent, now)) c.late++
-    else if (agent.state === 'busy' && agent.eta) c.latest = Math.max(c.latest, agent.eta - now)
+    if (agent.state === 'busy' && agent.eta > now) c.latest = Math.max(c.latest, agent.eta - now)
   }
   if (!c.wait && !c.busy && hubBusy) c.busy = 1
   return c

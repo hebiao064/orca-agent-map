@@ -43,7 +43,7 @@ const zh = {
   waiting: (ms) => (ms < MINUTE ? '刚开始等待' : `已等待 ${zhTime(ms)}`),
   left: (ms) => `还需约 ${zhTime(rough(ms))}`,
   subLeft: (ms) => `约 ${zhTime(rough(ms))}`,
-  over: (ms) => `已晚点${zhAfter(ms)}`,
+  missed: (planned, spent) => [`预计${zhAfter(planned)}，`, `已进行${zhAfter(spent)}`],
   running: (ms) => (ms < MINUTE ? '刚刚开始' : `已进行 ${zhTime(ms)}`),
   finished: (ms) => (ms < MINUTE ? '刚刚完成' : `${zhTime(ms)}前完成`),
   failed: (ms) => (ms < MINUTE ? '刚刚失败' : `${zhTime(ms)}前失败`),
@@ -59,7 +59,6 @@ const zh = {
     return '全部已完成'
   },
   latest: (ms) => `最晚的还需约 ${zhTime(rough(ms))}`,
-  overCount: (n) => `${n} 个晚点`,
   more: (n) => `还有 ${n} 个已结束`,
   others: (n) => `其他 ${n} 个已结束`,
   less: '收起已结束的',
@@ -101,7 +100,7 @@ const en = {
   waiting: (ms) => (ms < MINUTE ? 'Just started waiting' : `Waiting ${enTime(ms)}`),
   left: (ms) => `About ${enTime(rough(ms))} left`,
   subLeft: (ms) => `~${enTime(rough(ms))}`,
-  over: (ms) => `${capital(enTime(ms))} late`,
+  missed: (planned, spent) => [`Estimated ${enTime(planned)}, `, `running for ${enTime(spent)}`],
   running: (ms) => (ms < MINUTE ? 'Just started' : `Running for ${enTime(ms)}`),
   finished: (ms) => (ms < MINUTE ? 'Just finished' : `Finished ${enTime(ms)} ago`),
   failed: (ms) => (ms < MINUTE ? 'Just failed' : `Failed ${enTime(ms)} ago`),
@@ -117,7 +116,6 @@ const en = {
     return 'All done'
   },
   latest: (ms) => `Longest has about ${enTime(rough(ms))} left`,
-  overCount: (n) => `${n} late`,
   more: (n) => `${n} more ended`,
   others: (n) => `${n} other${n > 1 ? 's' : ''} ended`,
   less: 'Show fewer ended',
