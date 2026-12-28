@@ -1,73 +1,59 @@
 # Agent Map
 
-A transit map of your Orca agents in the right sidebar: who started whom, what each one is doing
-now, which tools it uses, and roughly how long is left. 中文说明在后半部分。
+[中文说明](#中文说明)
 
-![The map with made-up agents](design/preview.png)
+Agent Map puts a transit map in Orca’s right sidebar. When several agents are running, look for the orange question mark. It tells you who’s waiting for an answer without opening every chat.
 
-- It shows the workspace on screen: its agents and everyone in their teams, wherever they work. The line at the
-  top says what is going on in other workspaces, in orange when an agent there waits for you; click it to see all.
-- Each coordinator is a station and each agent it started is a line from it. An agent you opened
-  yourself is a short line of its own. Subagents are thin branches.
-- Waiting, failed, late and busy agents come first, whoever started them. Your own finished agents fold into one row beside a coordinator's work.
-- The river is now. The track beyond it is the time left; longer means longer, but not to scale.
-- Orange `?`: waiting for you. Red `×`: failed. Orange dots: late. Check mark: finished. Dash: stopped.
-- An agent that gave no estimate says **No estimate**. The map never guesses one.
-- The logo before a name says which agent it is: Claude, Codex, Grok and others.
-- Chinese and English. It follows Orca's language; change it at the bottom of the panel.
+<img src="design/preview.png" width="620" alt="Example map with fictional agents. Payment flow is waiting for a decision, Package the release failed, and Store home page has two subagents.">
+
+In this example, **Payment flow** has been waiting 12 minutes for someone to pick a payment method. Follow the blue line back to **Product lead** to see who assigned it. The logo tells you which agent is running the job.
+
+By default you see the current workspace and its teams, including teammates working elsewhere. If the line at the top turns orange, someone in another workspace needs you. Click it to see everyone.
+
+The river marks the present. Track to the right shows roughly how much time is left. Orange dots mean the estimate has passed. A red × means failure, a check means done and a dash means stopped. Agents you start yourself get separate lines. Thin branches are subagents, which disappear when Orca stops listing them.
 
 ## Install
+
+Use Orca 1.4.246 or later.
 
 ```sh
 orca plugin system on
 orca plugin install hebiao064/orca-agent-map@main
 ```
 
-`@main` lets `orca plugin update <key>` follow new versions; without it the install stays on one commit.
+Review the permissions and run the approval command Orca prints. The panel follows Orca’s language. Switch between English and Chinese at the bottom.
 
-Orca lists the access it needs and the command that approves it. `orca plugin disable <key>` turns it
-off and `orca plugin uninstall <key>` removes it with its saved data; `orca plugin list` shows the key.
+The plugin runs as a trusted worker. It uses `agent:read` to refresh status when agents change, `settings:own` for language and `storage:own` for the workspace filter and refresh interval. Local storage also keeps timing, tools and short progress notes for up to seven days after an agent disappears.
 
-## Report time and tools at the start
+The map is **read-only**. You still answer questions, start jobs and stop agents in Orca.
 
-One line, updated whenever the plan changes:
+The panel refreshes when agents report activity. You can also refresh by hand or set a timer for 1, 5, 15 or 30 minutes. The default is five minutes. Turning off the timer still leaves activity updates on. The worker reads status through `orca worktree ps`, `orca orchestration worker-list` and `orca orchestration dispatch-show`.
 
+The worker masks likely secrets, addresses and emails before display or storage. It keeps no chat history and sends nothing off the machine.
+
+## Getting an estimate on the map
+
+**No estimate** means the agent hasn’t reported one. Ask it to give the time remaining when it starts and update it if the plan changes.
+
+A dispatched worker can put this in its task note.
+
+```sh
+orca orchestration task-update --note 'ETA 40m | tools: Chrome, Python | Building the login form'
 ```
-ETA 40m | tools: Chrome, Python | Building the login form
+
+If you opened the agent yourself, use the workspace comment. The timestamp keeps an old estimate from following you into a new task. With two independent agents active in one workspace, the map ignores the comment because it can’t tell who wrote it.
+
+```sh
+orca worktree set --worktree active --comment "ETA 40m @$(date +%H:%M) | tools: Chrome, Python | Building the login form"
 ```
 
-| Agent | Where the line goes |
-|---|---|
-| Dispatched by a coordinator | `orca orchestration task-update --note 'ETA 40m \| tools: Chrome, Python \| Building the login form'` |
-| Opened by you | `orca worktree set --worktree active --comment "ETA 40m @$(date +%H:%M) \| tools: Chrome, Python \| Building the login form"` |
-| Subagent | Start its description with the time: `~5m Compare home pages` |
+For a subagent, start the description with the estimate, as in `~5m Compare home pages`.
 
-A workspace note needs the clock time, so that a leftover note is never taken for a new estimate. It
-counts only while a single agent you opened is working in that workspace.
+## Update or remove
 
-## What it reads, and what it costs
+Find the key with `orca plugin list`. Installing with `@main` lets `orca plugin update <key>` follow the branch. Omit the ref to pin a commit. Use `orca plugin disable <key>` to turn it off or `orca plugin uninstall <key>` to remove it and its data.
 
-The worker runs three commands, all of which only read: `orca worktree ps`, `orca orchestration
-worker-list` and `orca orchestration dispatch-show`.
-
-- Nothing is read while the panel is closed or hidden.
-- Open, it runs `orca worktree ps` every 3 seconds, which is also how it notices that you switched
-  workspaces. After a status change it reads sooner, at most every 2 seconds. The worker list is read once a
-  minute or when a state changes, and running tasks' notes every 20 seconds.
-- One command takes about 0.1 seconds, 0.02 seconds of processor time and 50 MB while it runs. At
-  most three run at once.
-- Nothing leaves the computer. Text that looks like a key, password, email, web address or server
-  address is hidden before it reaches the panel.
-- It stores the start times, estimates, tools and short progress notes of recent agents, because Orca
-  clears a note once a task ends. No conversations. Entries go after 7 days.
-- It cannot start, stop, message or change any agent.
-
-## Limits
-
-- Finished subagents disappear, because Orca stops listing them.
-- The number of minutes is the agent's own guess.
-
-## Development
+To check a local checkout, run these in the repo root.
 
 ```sh
 orca plugin check .
@@ -76,29 +62,26 @@ orca plugin test .
 
 ## License and credits
 
-[MIT](LICENSE).
+Agent Map is released under the [MIT License](LICENSE).
 
-Agent logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT License, Copyright (c)
-2023 LobeHub, [full text](src/panel/logos.LICENSE.txt)). The logos are trademarks of their owners.
+Agent logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) ([MIT License](src/panel/logos.LICENSE.txt), Copyright (c) 2023 LobeHub). The logos are trademarks of their owners.
 
 ## 中文说明
 
-右侧栏里的 agent 地铁图：谁派了谁、各自在做什么、在用什么工具、大概还要多久。
+同时开了好几个 agent，哪个在等你回话？看 Orca 右侧栏的地铁图，先找橙色问号。上图里，做支付流程的 agent 已经等了 12 分钟，想知道先接哪种支付方式。顺着蓝线往回看，就知道任务是谁派的。
 
-- 只画当前工作区：里面的 agent，加上和它们同一个团队的，不管在哪个工作区干活。顶部那一行说明其他工作区的情况，有 agent 在等你时变成橙色；点一下看全部。
-- 总管是车站，它派出的每个 agent 是从车站出来的一条线；你自己开的 agent 是单独的短线。subagent 是细支线。
-- 等你回复、失败、晚点和正在忙的排在前面，不管是谁派的。有总管时，你自己开的、已经结束的收成一行，点开再看。
-- 河是"现在"，河右边的线是剩余时间。越久越长，但不严格按比例。
-- 橙色问号是在等你回复，红叉是失败，橙色虚线是晚点，对勾是完成，横线是中断。
-- 没报时间的写"没报预计时间"，不替它猜。
-- 名字前的标志表示是哪种 agent：Claude、Codex、Grok 等。
-- 支持中文和英文，默认跟随 Orca 的语言，也可以在面板底部切换。
+默认只画当前工作区和同一团队的 agent，派到别处的队友也能看见。顶部那行字变橙色，说明其他工作区有人等你，点一下就能看全部。
 
-开工先报，一行写清楚，中途变了再报一次：
+河是现在，右边的线越长，预计还要等得越久，长度只看个大概。橙色虚线表示晚点，红叉是失败，对勾是完成，横杠是中断。名字前的图标能认出 Claude、Codex 或 Grok。自己开的 agent 单独走一条线，细岔线是子任务，Orca 不再列出它时，图上也就看不到了。
 
+[安装命令](#install)需要 Orca 1.4.246 或更新版本。核对权限后，照 Orca 给的命令批准。界面默认跟随 Orca，底部能切换中英文。
+
+**这里只看进度。** 回复、派活和停止任务都得回 Orca 操作。插件以受信任的 worker 运行，需要读取 agent 状态（`agent:read`）、保存语言偏好（`settings:own`），以及在本机记住显示范围、刷新间隔、时间、工具和简短的进度说明（`storage:own`）。这些记录在 agent 消失 7 天后清理。agent 有动静时地图会刷新，也可以手动刷新。定时刷新默认每 5 分钟一次，关掉后仍会跟着 agent 的活动更新。疑似密钥、邮箱和地址会先遮掉，不存聊天记录，也不往外发数据。
+
+图上一直写着「没报预计时间」？让 agent 开工时自己估一下还要多久，计划有变再更新。总管派出的 agent 把这行写进任务备注就行。
+
+```sh
+orca orchestration task-update --note '预计 40 分钟 | 工具：Chrome、Python | 正在搭登录页'
 ```
-预计 40 分钟 | 工具：Chrome、Python | 正在搭登录页
-```
 
-总管派出的 agent 用 `orca orchestration task-update --note`；你自己开的 agent 用
-`orca worktree set --worktree active --comment`，并在时间后面加上 `@14:20` 这样的钟点。
+自己开的用[工作区备注](#getting-an-estimate-on-the-map)，带上当时的钟点，免得把旧备注当成新任务的预计时间。同一工作区里自己开的 agent 只有一个在忙时才会采用。子任务把 `~5m` 写在描述开头就行。
