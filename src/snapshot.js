@@ -1,4 +1,5 @@
 // Turns what the orca CLI prints into the list of agents the map draws. No I/O here.
+import { kindOfModel } from './shared/agents.js'
 import { redact } from './shared/redact.js'
 import { parseReport, toolFromCall } from './shared/report.js'
 
@@ -33,6 +34,36 @@ export function dispatchesByAgent(rows, workers) {
     if (worker) found.set(idOf(agent), worker)
   }
   return found
+}
+
+const workspaceOf = (worker) => worker.projection?.workspace?.id ?? worker.resource?.worktreeId ?? null
+const brokeOff = (status) => !['completed', 'dispatched', 'pending'].includes(status)
+
+/** The next dispatch of the same task, or else the next one in the same workspace, if it went to another agent. */
+function nextAfter(worker, workers) {
+  const place = workspaceOf(worker)
+  for (let i = workers.indexOf(worker) - 1; i >= 0; i--) {
+    const one = workers[i]
+    if (one.dispatchStatus === 'pending' || (one.taskId !== worker.taskId && (!place || workspaceOf(one) !== place))) continue
+    return sessionOf(one) && sessionOf(one) === sessionOf(worker) ? null : one
+  }
+  return null
+}
+
+/** Dispatches that may have picked up where an agent broke off, one after another. */
+export function heirsOf(worker, workers) {
+  const heirs = []
+  if (worker.dispatchStatus === 'completed') return heirs
+  for (let one = nextAfter(worker, workers); one; one = brokeOff(one.dispatchStatus) ? nextAfter(one, workers) : null) heirs.push(one)
+  return heirs
+}
+
+export const rowOf = (worker, rows) => rows.find(({ agent }) => (agent.orcaSessionId && agent.orcaSessionId === sessionOf(worker)) || (agent.address && agent.address === worker.agentTerminalHandle))
+
+/** A task given to someone else answers with its newest dispatch, which says nothing about an earlier one. */
+function dispatchOf(worker, dispatches) {
+  const have = dispatches?.get(worker?.taskId) ?? null
+  return have?.id && worker.dispatchId && have.id !== worker.dispatchId ? { id: worker.dispatchId, status: worker.dispatchStatus } : have
 }
 
 /** The last time a clock showed "14:20", as a timestamp. */
@@ -82,7 +113,7 @@ function failureOf(dispatch) {
 }
 
 /**
- * @param {{ ps: any, workers?: any[], dispatches?: Map<string, any> }} raw dispatches by task id
+ * @param {{ ps: any, workers?: any[], dispatches?: Map<string, any>, models?: Map<string, string | null> }} raw dispatches by task id, models by dispatch id
  * @param {Record<string, any>} memory what earlier snapshots saw; updated in place
  */
 export function buildSnapshot(raw, memory, now) {
@@ -93,14 +124,14 @@ export function buildSnapshot(raw, memory, now) {
   // A workspace note belongs to no one in particular, so it counts only when a single agent could have written it.
   const alone = new Map()
   for (const { agent, workspace } of rows) {
-    const own = raw.dispatches?.get(workers.get(idOf(agent))?.taskId)?.status === 'dispatched'
+    const own = dispatchOf(workers.get(idOf(agent)), raw.dispatches)?.status === 'dispatched'
     if (agent.state !== 'done' && !own) alone.set(workspace, alone.has(workspace) ? null : idOf(agent))
   }
 
   const agents = rows.map(({ agent, workspace }) => {
     const id = idOf(agent)
     const worker = workers.get(id)
-    const dispatch = worker ? raw.dispatches?.get(worker.taskId) : null
+    const dispatch = dispatchOf(worker, raw.dispatches)
     const state = stateOf(agent, dispatch)
     const since = agent.stateStartedAt ?? now
     const seen = (memory[id] ??= {})
@@ -176,6 +207,7 @@ export function buildSnapshot(raw, memory, now) {
       tool,
       tools: [...new Set([...(tool ? [tool] : []), ...(seen.tools ?? []), ...(seen.used ?? [])])].slice(0, 6),
       steps: steps.map((step) => step.text),
+      before: [],
       subs: (agent.children ?? [])
         .filter((child) => child.kind === 'agent' && child.state !== 'done')
         .map((child) => {
@@ -193,6 +225,8 @@ export function buildSnapshot(raw, memory, now) {
     }
   })
 
+  joinHandovers(agents, rows, workers, raw)
+
   for (const [id, seen] of Object.entries(memory)) if (now - (seen.at ?? 0) > KEEP) delete memory[id]
   // Orca marks the workspace on screen, whether or not an agent runs in it.
   return { at: now, focused: (raw.ps?.worktrees ?? []).some((workspace) => workspace.isActive === true), agents }
@@ -201,4 +235,55 @@ export function buildSnapshot(raw, memory, now) {
 function learn(seen, report, at, start) {
   seen.eta = at + report.minutes * MINUTE
   seen.plan ??= seen.eta - (start ?? at)
+}
+
+/** An agent that broke off and the one that picked up its work did one job, so they become one entry. */
+function joinHandovers(agents, rows, byAgent, { workers = [], dispatches, models }) {
+  const place = (id) => rows.find(({ agent }) => agent.orcaSessionId === id)?.workspace.worktreeId
+  const age = (agent) => workers.indexOf(byAgent.get(agent.id))
+  const broken = agents.filter((agent) => (agent.state === 'fail' || agent.state === 'stopped') && byAgent.has(agent.id)).sort((a, b) => age(b) - age(a))
+  for (const first of broken) {
+    // Whoever it started still hangs on its line.
+    if (agents.some((agent) => agent.parent === first.id)) continue
+    let from = first
+    let worker = byAgent.get(first.id)
+    for (const heir of heirsOf(worker, workers)) {
+      const [was, is] = [dispatchOf(worker, dispatches), dispatchOf(heir, dispatches)]
+      const start = timeOf(is?.dispatched_at)
+      if (!start) break
+      // The next one in the same workspace is a guess, so it must fit: the same starter, not in the starter's own workspace, and only once the first had stopped.
+      const lead = is.creator_orca_session_id
+      const fits = lead && lead === was?.creator_orca_session_id && place(lead) !== workspaceOf(heir) && start + 1_000 > (timeOf(was.completed_at) ?? from.since)
+      if (heir.taskId !== worker.taskId && !fits) break
+
+      const { id, name, kind, state, since, say } = from
+      const before = [...from.before, { id, name, kind, state, since, say }]
+      const row = rowOf(heir, rows)
+      const listed = row && agents.find((agent) => agent.id === idOf(row.agent))
+      if (listed) {
+        listed.before = before
+        agents.splice(agents.indexOf(from), 1)
+        break
+      }
+      // Orca no longer lists an agent that was closed, but the job is still known.
+      const next = {
+        ...from,
+        id: is.assignee_orca_session_id ?? sessionOf(heir) ?? heir.dispatchId,
+        kind: kindOfModel(heir.projection?.provider?.model ?? models?.get(heir.dispatchId)),
+        chat: Boolean(is.assignee_orca_session_id ?? sessionOf(heir)),
+        state: is.status === 'completed' ? 'done' : is.status !== 'dispatched' ? 'fail' : heir.projection?.liveness?.verdict === 'exited' ? 'stopped' : 'busy',
+        since: timeOf(is.completed_at) ?? start,
+        start,
+        plan: null,
+        task: null,
+        say: failureOf(is),
+        tools: [],
+        steps: [],
+        before
+      }
+      agents[agents.indexOf(from)] = next
+      from = next
+      worker = heir
+    }
+  }
 }

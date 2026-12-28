@@ -3,7 +3,7 @@ import { textFor } from '../src/shared/text.js'
 import { countAgents, layout, seenFrom, splitByPlace } from '../src/panel/layout.js'
 import { colourPicker, drawCard, drawMap } from '../src/panel/map.js'
 import { LOGOS, SPRITE, TOOL_LOGOS } from '../src/panel/logos.js'
-import { agent, atHome, atStore, crowd, demo, finished, nowhere, one as single, solo, urgent } from './fixture.js'
+import { agent, atHome, atStore, crowd, demo, finished, nowhere, one as single, relay, solo, urgent } from './fixture.js'
 
 const NOW = 1_800_000_000_000
 const draw = (snapshot, width, lang, selected) => {
@@ -12,7 +12,7 @@ const draw = (snapshot, width, lang, selected) => {
 }
 
 test('rows never overlap and stay on the map', () => {
-  for (const make of [demo, crowd, single, finished, solo, urgent]) {
+  for (const make of [demo, crowd, single, finished, solo, urgent, relay]) {
     for (const width of [220, 280, 390, 560, 800, 1200]) {
       const { rows, height, stations } = layout(make('zh', NOW), width, { now: NOW })
       rows.forEach((row, i) => {
@@ -28,8 +28,7 @@ test('rows never overlap and stay on the map', () => {
 test('draws no broken coordinates or missing words', () => {
   for (const lang of ['zh', 'en']) {
     for (const width of [220, 390, 800]) {
-      const { html } = draw(crowd(lang, NOW), width, lang, 'shop')
-      assert.doesNotMatch(html, /NaN|undefined|null|Infinity/)
+      for (const make of [crowd, relay]) assert.doesNotMatch(draw(make(lang, NOW), width, lang, 'shop').html, /NaN|undefined|null|Infinity/)
     }
   }
 })
@@ -126,6 +125,22 @@ test('folds finished agents that are not on the main line', () => {
   }
   // With no coordinator there is no main line, so recent finished work stays.
   assert.equal(layout(solo('zh', NOW), 280, { now: NOW }).rows.length, 8)
+})
+
+test('one job keeps one line when another agent takes it over', () => {
+  const snapshot = relay('zh', NOW)
+  assert.equal(countAgents(snapshot.agents, NOW).fail, 0)
+  for (const width of [280, 800]) {
+    const { html } = draw(snapshot, width, 'zh')
+    assert.match(html, /Codex 失败后接手/)
+    // Both lines that changed hands say so in two colours, the one before and the one now.
+    const colours = colourPicker()(snapshot.agents.flatMap((one) => [one.id, ...one.before.map((was) => was.id)]))
+    assert.ok(html.includes(`color-mix(in srgb,${colours('second')} 45%`) && html.includes(colours('ship')))
+  }
+  const ship = snapshot.agents.find((one) => one.id === 'ship')
+  const card = drawCard(ship, snapshot.agents, textFor('zh'), NOW, 'red')
+  assert.match(card, /Grok.*40 分钟前中断.*Codex.*16 分钟前失败：安全检查拦下了这次回答/s)
+  assert.match(drawCard({ ...ship, before: [{ ...ship.before[1], say: '<img src=x>' }] }, [], textFor('en'), NOW, 'red'), /&lt;img/)
 })
 
 test('says which agent each one is', () => {

@@ -40,7 +40,7 @@ export function splitByPlace(agents) {
  * Orca's own list has no shared id, but the moment an agent entered its state tells it apart.
  */
 export function seenFrom(snapshot, listed) {
-  const known = snapshot.agents.find((agent) => listed.some((one) => one.agent === agent.kind && one.stateStartedAt === agent.since))
+  const known = snapshot.agents.find((agent) => [agent, ...agent.before].some((who) => listed.some((one) => one.agent === who.kind && one.stateStartedAt === who.since)))
   return known ? { ...snapshot, focused: true, agents: snapshot.agents.map((agent) => ({ ...agent, here: agent.place === known.place })) } : null
 }
 
@@ -91,6 +91,7 @@ export function textWidth(text, size = 12) {
 }
 
 function heights(agent, S, room) {
+  if (agent.before.length) return 18 + heights({ ...agent, before: [] }, S, room)
   if (agent.state === 'busy') return S ? 112 : 96
   if (agent.state === 'wait') return S ? (textWidth(agent.say) > room ? 112 : 96) : 92
   if (agent.state === 'fail') return S ? 80 : 88
@@ -176,7 +177,8 @@ export function layout(snapshot, width, { now = snapshot.at, open = new Set(), f
     const placeLines = (lines) => {
       for (const agent of lines) {
         const x = xOf(index) + (at.bend ? at.bend.by : 0)
-        const chamfer = S ? Math.min(g.chamfer, g.river - 14 - x) : g.chamfer
+        // A line that changed hands needs room for the mark where it did.
+        const chamfer = S ? Math.min(g.chamfer, agent.before.length ? Math.max(4, g.river - 30 - x) : g.river - 14 - x) : g.chamfer
         place(agent, { group: section.hub.id, index, x: xOf(index), top: at.y, bend: at.bend ?? null, chamfer, from: x + chamfer }, section.nested.get(agent.id))
         index++
       }

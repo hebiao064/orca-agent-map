@@ -87,7 +87,7 @@ function render() {
     // The river runs to the bottom of the panel even when there are few lines.
     const fill = document.documentElement.clientHeight - (width < NARROW ? (view.others.length || view.whole ? 126 : 104) : 44)
     const map = layout({ ...snapshot, agents: view.shown }, width, { now, open, fill })
-    const colours = pickColours(view.shown.map((agent) => agent.id))
+    const colours = pickColours(view.shown.flatMap((agent) => [agent.id, ...agent.before.map((one) => one.id)]))
     card = view.shown.find((agent) => agent.id === selected) ?? null
     if (!card) selected = null
     html = `${header(t, now, view)}<main class="map" aria-label="${t.map}" style="height:${map.height}px">${drawMap(map, t, colours, selected)}${card ? `<section class="card" aria-label="${esc(card.name)}">${drawCard(card, snapshot.agents, t, now, colours(card.id))}</section>` : ''}</main>`

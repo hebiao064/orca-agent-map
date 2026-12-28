@@ -117,6 +117,70 @@ test('reads a handed-in dispatch once, even after the worker was stopped', async
   assert.deepEqual(second.asked, ['b'])
 })
 
+/** A Codex agent that broke off at 11:40 in a workspace of its own, and what came after it. */
+function relayed({ next = {}, nextWorker = {}, first = {}, rows = [] } = {}) {
+  const at = (id, over) => ({ ...worker(id), dispatchId: `ctx-${id}`, projection: { workspace: { id: 'w2' } }, ...over })
+  return {
+    ps: { worktrees: [{ worktreeId: 'w1', agents: [row('lead')] }, { worktreeId: 'w2', displayName: 'audit', agents: [row('a', { agentType: 'codex', conversationName: 'Audit', state: 'done', stateStartedAt: NOW - 5 * M, mainAgent: { outcome: 'failure' } }), ...rows] }] },
+    workers: [at('b', { dispatchStatus: 'completed', ...nextWorker }), at('a', { dispatchStatus: 'failed' })],
+    dispatches: new Map([
+      ['task-b', dispatch({ id: 'ctx-b', status: 'completed', assignee_orca_session_id: 'b', dispatched_at: '2026-01-01 11:41:00', completed_at: '2026-01-01T11:55:00.000Z', ...next })],
+      ['task-a', dispatch({ id: 'ctx-a', status: 'failed', completed_at: '2026-01-01T11:40:00.000Z', last_failure: 'Stopped by a safety check.', ...first })]
+    ]),
+    models: new Map([['ctx-b', 'claude-opus-5-6']])
+  }
+}
+const audit = (raw) => buildSnapshot(raw, {}, NOW).agents.filter((agent) => agent.id !== 'lead')
+
+test('an agent that took over a failed one continues its line, even once it is closed', () => {
+  const [b, ...rest] = audit(relayed())
+  assert.deepEqual(rest, [])
+  assert.deepEqual([b.id, b.name, b.kind, b.state, b.since, b.start, b.parent, b.workspace], ['b', 'Audit', 'claude', 'done', NOW - 5 * M, NOW - 19 * M, 'lead', 'audit'])
+  assert.deepEqual(b.before.map((one) => [one.id, one.kind, one.state, one.say]), [['a', 'codex', 'fail', 'Stopped by a safety check.']])
+  // While Orca still lists it, it speaks for itself.
+  const [open, ...others] = audit(relayed({ rows: [row('b', { conversationName: 'Audit, continued' })], next: { status: 'dispatched', completed_at: null }, nextWorker: { dispatchStatus: 'dispatched' } }))
+  assert.deepEqual(others, [])
+  assert.deepEqual([open.name, open.state, open.before[0].id], ['Audit, continued', 'busy', 'a'])
+})
+
+test('claims no handover it cannot be sure of', () => {
+  const alone = (over) => audit(relayed(over)).some((agent) => agent.id === 'a' && agent.state === 'fail' && !agent.before.length)
+  assert.ok(alone({ next: { dispatched_at: '2026-01-01 11:39:00' } }), 'already at work before the failure')
+  assert.ok(alone({ next: { creator_orca_session_id: 'someone' } }), 'started by someone else')
+  assert.ok(alone({ nextWorker: { projection: { workspace: { id: 'w3' } } } }), 'in another workspace')
+  assert.ok(alone({ nextWorker: { dispatchStatus: 'pending' } }), 'not started yet')
+  const shared = relayed()
+  shared.ps.worktrees[1].agents.push(shared.ps.worktrees[0].agents.pop())
+  assert.ok(audit(shared).some((agent) => agent.id === 'a'), 'in the workspace of whoever started both')
+  // The same task given out again needs no guess, wherever it runs, and does not rewrite what happened to the first.
+  const again = relayed({ nextWorker: { taskId: 'task-a', projection: { workspace: { id: 'w3' } } } })
+  again.dispatches = new Map([['task-a', { ...again.dispatches.get('task-b') }]])
+  assert.deepEqual(audit(again).map((agent) => [agent.id, agent.before[0]?.state]), [['b', 'fail']])
+})
+
+test('follows a job through several agents', () => {
+  const raw = relayed({ next: { status: 'failed' }, nextWorker: { dispatchStatus: 'failed' }, rows: [row('c')] })
+  raw.workers.unshift({ ...worker('c'), dispatchId: 'ctx-c', dispatchStatus: 'dispatched', projection: { workspace: { id: 'w2' } } })
+  raw.dispatches.set('task-c', dispatch({ id: 'ctx-c', dispatched_at: '2026-01-01 11:56:00' }))
+  const agents = audit(raw)
+  assert.deepEqual(agents.map((agent) => [agent.id, agent.before.map((one) => one.id)]), [['c', ['a', 'b']]])
+})
+
+test('asks once which agent took over and was closed', async () => {
+  const raw = relayed()
+  const ran = []
+  const run = async (args) => {
+    ran.push(args[1])
+    if (args[0] === 'worktree') return raw.ps
+    if (args[1] === 'worker-list') return { workers: raw.workers }
+    return args[1] === 'worker-show' ? { settings: { runtime: { model: 'claude-opus-5-6' } } } : { dispatch: raw.dispatches.get(args[3]) }
+  }
+  const reader = createReader({ run, now: () => NOW })
+  assert.deepEqual((await reader.read()).agents.map((agent) => agent.kind), ['claude', 'claude'])
+  await reader.read()
+  assert.deepEqual(ran.sort(), ['dispatch-show', 'dispatch-show', 'ps', 'ps', 'worker-list', 'worker-show'])
+})
+
 test('takes an estimate from the workspace note of a lone agent', () => {
   const clock = (ms) => new Date(ms).toTimeString().slice(0, 5)
   const note = (at, ...agents) => {

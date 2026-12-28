@@ -27,6 +27,9 @@ export function agentKey(kind) {
   return Object.hasOwn(NAMES, id) ? id : (Object.keys(NAMES).find((key) => id.startsWith(`${key}-`) || id === `${key}2`) ?? null)
 }
 
+/** The agent that runs a model, for one that is only known by its model. */
+export const kindOfModel = (model) => (/^(gpt|codex|o\d)/i.test(model ?? '') ? 'codex' : agentKey(model))
+
 export function agentName(kind) {
   const key = agentKey(kind)
   const id = String(kind ?? '')

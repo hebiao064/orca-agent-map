@@ -49,6 +49,7 @@ const zh = {
   finished: (ms) => (ms < MINUTE ? '刚刚完成' : `${zhTime(ms)}前完成`),
   failed: (ms) => (ms < MINUTE ? '刚刚失败' : `${zhTime(ms)}前失败`),
   stopped: (ms) => (ms < MINUTE ? '刚刚中断' : `${zhTime(ms)}前中断`),
+  tookOver: (name, state) => `${name} ${state === 'fail' ? '失败' : '中断'}后接手`,
   took: (ms, plan) => `用时${zhAfter(ms)}${plan ? `，原估约 ${zhTime(rough(plan))}` : ''}`,
   title(c) {
     const parts = []
@@ -78,7 +79,7 @@ const zh = {
   interval: '有动静时会自动刷新，另外按这个间隔刷新',
   every: (min) => (min ? `每 ${min} 分钟` : '仅有动静时'),
   close: '关闭',
-  task: '任务', timing: '时间', tools: '工具', where: '工作区', type: '类型', by: '由谁启动',
+  task: '任务', timing: '时间', tools: '工具', where: '工作区', type: '类型', by: '由谁启动', before: '前一位',
   elapsed: (ms) => `已用${zhAfter(ms)}`,
   plan: (ms) => `预计共需约 ${zhTime(rough(ms))}`,
   noPlan: '没报预计时间',
@@ -104,6 +105,7 @@ const en = {
   finished: (ms) => (ms < MINUTE ? 'Just finished' : `Finished ${enTime(ms)} ago`),
   failed: (ms) => (ms < MINUTE ? 'Just failed' : `Failed ${enTime(ms)} ago`),
   stopped: (ms) => (ms < MINUTE ? 'Just stopped' : `Stopped ${enTime(ms)} ago`),
+  tookOver: (name, state) => `Took over after ${name} ${state === 'fail' ? 'failed' : 'stopped'}`,
   took: (ms, plan) => `Took ${enTime(ms)}${plan ? `, planned about ${enTime(rough(plan))}` : ''}`,
   title(c) {
     const parts = []
@@ -133,7 +135,7 @@ const en = {
   interval: 'Refreshes when agents do something, and also this often',
   every: (min) => (min ? `Every ${min} min` : 'Activity only'),
   close: 'Close',
-  task: 'Task', timing: 'Time', tools: 'Tools', where: 'Workspace', type: 'Type', by: 'Started by',
+  task: 'Task', timing: 'Time', tools: 'Tools', where: 'Workspace', type: 'Type', by: 'Started by', before: 'Before',
   elapsed: (ms) => `${capital(enTime(ms))} so far`,
   plan: (ms) => `about ${enTime(rough(ms))} planned`,
   noPlan: 'no estimate given',

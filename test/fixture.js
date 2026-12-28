@@ -5,17 +5,17 @@ const NAMES = {
   zh: {
     lead: '产品总管', shop: '商店首页', pay: '支付流程', copy: '翻译文案', data: '整理用户反馈', icon: '应用图标', ship: '打包发布',
     ask: '两种付款方式先做哪一种？', shopNow: '正在做商品列表', payNow: '在等第三方文档', dataNow: '正在读第三批反馈', shipNow: '签名没有通过，缺少证书',
-    s1: '看完设计稿', s2: '搭好页面骨架', sub1: '查竞品的首页', sub2: '写列表测试', blog: '写周报', trip: '规划周末行程', tripNow: '正在比较两条路线', side: '网站改版', sideA: '导航栏', sideB: '页脚'
+    s1: '看完设计稿', s2: '搭好页面骨架', sub1: '查竞品的首页', sub2: '写列表测试', blog: '写周报', trip: '规划周末行程', tripNow: '正在比较两条路线', side: '网站改版', sideA: '导航栏', sideB: '页脚', blocked: '安全检查拦下了这次回答', shipAgain: '正在重新签名'
   },
   en: {
     lead: 'Product lead', shop: 'Store home page', pay: 'Payment flow', copy: 'Translate the copy', data: 'Sort user feedback', icon: 'App icon', ship: 'Package the release',
     ask: 'Which payment method should come first?', shopNow: 'Building the product list', payNow: 'Reading the provider docs', dataNow: 'Reading the third batch', shipNow: 'Signing failed: no certificate',
-    s1: 'Read the designs', s2: 'Page skeleton', sub1: 'Compare other home pages', sub2: 'Write list tests', blog: 'Weekly report', trip: 'Plan a weekend trip', tripNow: 'Comparing two routes', side: 'Website refresh', sideA: 'Navigation bar', sideB: 'Footer'
+    s1: 'Read the designs', s2: 'Page skeleton', sub1: 'Compare other home pages', sub2: 'Write list tests', blog: 'Weekly report', trip: 'Plan a weekend trip', tripNow: 'Comparing two routes', side: 'Website refresh', sideA: 'Navigation bar', sideB: 'Footer', blocked: 'Stopped by a safety check', shipAgain: 'Signing again'
   }
 }
 
 export function agent(id, over = {}) {
-  return { id, name: id, kind: 'claude', chat: false, state: 'busy', since: 0, start: null, eta: null, plan: null, parent: null, workspace: 'demo', task: null, say: '', tool: null, tools: [], steps: [], subs: [], ...over }
+  return { id, name: id, kind: 'claude', chat: false, state: 'busy', since: 0, start: null, eta: null, plan: null, parent: null, workspace: 'demo', task: null, say: '', tool: null, tools: [], steps: [], before: [], subs: [], ...over }
 }
 
 export function demo(lang, now) {
@@ -85,6 +85,23 @@ export function urgent(lang, now) {
     at: now,
     agents: agents.map((one) =>
       one.id === 'pay' ? { ...one, state: 'busy', since: one.start } : one.id === 'trip' ? { ...one, state: 'wait', since: now - 3 * M, say: NAMES[lang].ask, tool: null } : one
+    )
+  }
+}
+
+/** Agents that broke off, and others that finished their work or still do. */
+export function relay(lang, now) {
+  const n = NAMES[lang]
+  const { agents } = demo(lang, now)
+  const lost = (id, over) => ({ id, name: n.ship, kind: 'codex', state: 'fail', since: now - 16 * M, say: n.blocked, ...over })
+  return {
+    at: now,
+    agents: agents.map((one) =>
+      one.id === 'ship'
+        ? { ...one, kind: 'claude', state: 'busy', since: now - 14 * M, start: now - 14 * M, eta: now + 20 * M, plan: 34 * M, say: n.shipAgain, tool: 'shell', tools: ['shell', 'xcode'], steps: [n.shipAgain], before: [lost('first', { state: 'stopped', kind: 'grok', since: now - 40 * M, say: '' }), lost('second')] }
+        : one.id === 'copy'
+          ? { ...one, before: [lost('third', { name: n.copy, since: now - 62 * M })] }
+          : one
     )
   }
 }

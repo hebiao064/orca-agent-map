@@ -1,6 +1,6 @@
 // Reads agent status through the orca CLI. Reads only when an open panel asks, and changes nothing.
 import { execFile } from 'node:child_process'
-import { buildSnapshot, dispatchesByAgent, rowsOf } from './snapshot.js'
+import { buildSnapshot, dispatchesByAgent, heirsOf, idOf, rowOf, rowsOf } from './snapshot.js'
 
 const CLI = process.env.ORCA_CLI_COMMAND || 'orca'
 const WORKERS_EVERY = 60_000
@@ -10,7 +10,8 @@ const NOTES_EVERY = 20_000
 const READS = {
   agents: ['worktree', 'ps', '--json'],
   workers: ['orchestration', 'worker-list', '--full', '--json'],
-  dispatch: (task) => ['orchestration', 'dispatch-show', '--task', task, '--json']
+  dispatch: (task) => ['orchestration', 'dispatch-show', '--task', task, '--json'],
+  worker: (dispatch) => ['orchestration', 'worker-show', '--dispatch', dispatch, '--json']
 }
 
 function runCli(args) {
@@ -37,6 +38,7 @@ export function createReader({ run = runCli, now = Date.now, load = async () => 
   let last = null
   const dispatches = new Map()
   const readAt = new Map()
+  const models = new Map()
 
   async function readWorkers() {
     // The map still works without orchestration data; it only loses past parents and notes.
@@ -45,21 +47,38 @@ export function createReader({ run = runCli, now = Date.now, load = async () => 
   }
 
   async function readDispatches(rows) {
-    const tasks = new Set()
-    for (const [id, { taskId, dispatchId, dispatchStatus }] of dispatchesByAgent(rows, workers)) {
-      const have = dispatches.get(taskId)
-      // Orca stops an idle worker after a few minutes. What was handed in before that is remembered, not read again.
-      if (!have && dispatchId && dispatchStatus === 'completed' && memory[id]?.settled === dispatchId) dispatches.set(taskId, { id: dispatchId, status: dispatchStatus })
-      else if (!have || (have.status === 'dispatched' && now() - readAt.get(taskId) > NOTES_EVERY)) tasks.add(taskId)
+    const jobs = new Map()
+    const readTask = (task) => async () => {
+      const answer = await run(READS.dispatch(task)).catch(() => null)
+      if (answer?.dispatch) dispatches.set(task, answer.dispatch)
+      readAt.set(task, now())
     }
-    const due = [...tasks]
-    // Three at a time, so opening the panel never starts a burst of processes.
-    const next = async () => {
-      for (let task = due.shift(); task; task = due.shift()) {
-        const answer = await run(READS.dispatch(task)).catch(() => null)
-        if (answer?.dispatch) dispatches.set(task, answer.dispatch)
-        readAt.set(task, now())
+    const want = ({ taskId }) => {
+      const have = dispatches.get(taskId)
+      const newest = workers.find((worker) => worker.taskId === taskId)?.dispatchId
+      const moving = have?.status === 'dispatched' || (have?.id && newest && have.id !== newest)
+      if (!have || (moving && now() - (readAt.get(taskId) ?? -Infinity) > NOTES_EVERY)) jobs.set(taskId, readTask(taskId))
+    }
+    const found = dispatchesByAgent(rows, workers)
+    for (const { agent } of rows) {
+      const worker = found.get(idOf(agent))
+      if (!worker) continue
+      const { taskId, dispatchId, dispatchStatus } = worker
+      // Orca stops an idle worker after a few minutes. What was handed in before that is remembered, not read again.
+      if (!dispatches.has(taskId) && dispatchId && dispatchStatus === 'completed' && memory[idOf(agent)]?.settled === dispatchId) dispatches.set(taskId, { id: dispatchId, status: dispatchStatus })
+      want(worker)
+      if (agent.state !== 'done') continue
+      for (const heir of heirsOf(worker, workers)) {
+        want(heir)
+        const { dispatchId: id, projection } = heir
+        // Only the model tells what kind of agent it was, once it is closed.
+        if (!models.has(id) && !projection?.provider?.model && !rowOf(heir, rows)) jobs.set(id, async () => void models.set(id, (await run(READS.worker(id)).catch(() => null))?.settings?.runtime?.model ?? null))
       }
+    }
+    // Three at a time, so opening the panel never starts a burst of processes.
+    const due = [...jobs.values()]
+    const next = async () => {
+      for (let job = due.shift(); job; job = due.shift()) await job()
     }
     await Promise.all([next(), next(), next()])
   }
@@ -73,7 +92,7 @@ export function createReader({ run = runCli, now = Date.now, load = async () => 
     if (key !== known && !old) await readWorkers()
     known = key
     await readDispatches(rows)
-    const snapshot = buildSnapshot({ ps, workers, dispatches }, memory, now())
+    const snapshot = buildSnapshot({ ps, workers, dispatches, models }, memory, now())
     const kept = JSON.stringify(memory, (key, value) => (key === 'at' ? undefined : value))
     if (kept !== saved) {
       saved = kept

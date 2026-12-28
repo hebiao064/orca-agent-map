@@ -123,9 +123,18 @@ function terminus(agent, x, y, colour) {
   return `<circle cx="${x}" cy="${y}" r="8" fill="var(--land)" stroke="var(--dim)" stroke-width="2"/><path d="M${x - 3} ${y}h6" class="mark" stroke="var(--dim)"/>`
 }
 
-function drawRow(m, row, colour, t, selected) {
+/** Where one agent broke off and the next took over. Grey, because it is dealt with. */
+function handover({ state }, x, y, S) {
+  const r = S ? 5 : 7
+  const a = S ? 1.8 : 2.6
+  return `<rect x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" rx="${state === 'fail' ? r * 0.5 : r}" fill="var(--land)" stroke="var(--dim)" stroke-width="${S ? 1.5 : 1.8}"/><path d="${state === 'fail' ? `M${x - a} ${y - a}l${a * 2} ${a * 2}m0-${a * 2}l-${a * 2} ${a * 2}` : `M${x - a} ${y}h${a * 2}`}" class="mark" stroke="var(--dim)" style="stroke-width:${S ? 1.4 : 1.7}"/>`
+}
+
+function drawRow(m, row, colours, t, selected) {
   const { S, now } = m
   const { agent, y } = row
+  const colour = colours(agent.id)
+  const last = agent.before.at(-1)
   const half = m.flow / 2
   const river = m.riverAt(y)
   const { from } = row
@@ -174,9 +183,14 @@ function drawRow(m, row, colour, t, selected) {
     if (row.moreSubs) labels += `<span class="lb rest" style="left:${river + half + (S ? 10 : 16)}px;top:${row.moreSubs.y - 14}px">${t.moreSubs(row.moreSubs.count)}</span>`
   }
 
-  art += line(path, agent.state === 'done' || agent.state === 'stopped' ? soft(colour, 45) : colour, m.stroke)
+  // The words need no room on the line, so they stay when the mark does not fit.
+  const free = end - (over ? 8 : S ? 10 : 15) - from
+  const change = last && free > 11 ? from + (S ? free / 2 : 18) : null
+  const own = agent.state === 'done' || agent.state === 'stopped' ? soft(colour, 45) : colour
+  if (change) art += line(rounded([...points.slice(0, -1), [change, y]], S ? 9 : 20), soft(colours(last.id), 45), m.stroke) + line(`M${change} ${y}H${end}`, own, m.stroke) + handover(last, change, y, S)
+  else art += line(path, own, m.stroke)
   if (!S && agent.steps.length) {
-    const [a, b] = [from + 26, over ? end - 26 : river - half - 34]
+    const [a, b] = [(change ?? from) + 26, over ? end - 26 : river - half - 34]
     const steps = b > a ? agent.steps.slice(-3) : []
     let room = river - half - 12
     for (let i = steps.length - 1; i >= 0; i--) {
@@ -206,9 +220,9 @@ function drawRow(m, row, colour, t, selected) {
   const tools = agent.state === 'busy' && fitting.length
     ? `<span class="tl">${fitting.map((tool) => `<i class="${tool === agent.tool ? 'use' : ''}" title="${esc(tool === agent.tool ? t.using(t.tool(tool)) : t.tool(tool))}">${icon(tool)}${!S || tool === agent.tool ? esc(t.tool(tool)) : ''}</i>`).join('')}</span>`
     : ''
-  const aria = `${agent.name}, ${agent.kind ? `${agentName(agent.kind)}, ` : ''}${t.states[agent.state]}, ${timeText(agent, t, now)}`
+  const aria = `${agent.name}, ${agent.kind ? `${agentName(agent.kind)}, ` : ''}${t.states[agent.state]}, ${timeText(agent, t, now)}${last ? `, ${t.tookOver(agentName(last.kind), last.state)}` : ''}`
   // Before its branches, so the keyboard reaches them in reading order.
-  labels = `<button type="button" class="lb ${agent.state}${over && S ? ' tight' : ''} ${selected === agent.id ? 'on' : ''}" data-id="${esc(agent.id)}" aria-label="${esc(aria)}" aria-expanded="${selected === agent.id}" style="left:${left}px;top:${y - (over && S ? 19 : 31)}px;width:${width}px"><span class="n">${logo(agent.kind)}<b title="${esc(agent.name)}">${esc(agent.name)}</b>${inline ? time : ''}</span><span class="x">${inline ? '' : time}${say ? `<span class="p">${esc(say)}</span>` : ''}${tools}</span></button>` + labels
+  labels = `<button type="button" class="lb ${agent.state}${over && S ? ' tight' : ''} ${selected === agent.id ? 'on' : ''}" data-id="${esc(agent.id)}" aria-label="${esc(aria)}" aria-expanded="${selected === agent.id}" style="left:${left}px;top:${y - (over && S ? 19 : 31)}px;width:${width}px"><span class="n">${logo(agent.kind)}<b title="${esc(agent.name)}">${esc(agent.name)}</b>${inline ? time : ''}</span><span class="x">${inline ? '' : time}${last ? `<span class="h">${esc(t.tookOver(agentName(last.kind), last.state))}</span>` : ''}${say ? `<span class="p">${esc(say)}</span>` : ''}${tools}</span></button>` + labels
   const on = selected === agent.id || row.subs.some((sub) => sub.agent && sub.id === selected)
   return { art: `<g class="g ${on ? 'on' : ''}">${art}</g>`, labels }
 }
@@ -226,7 +240,7 @@ export function drawMap(m, t, colours, selected) {
   const labels = []
   // Drawn last to first, so the line that leaves the trunk first lies on top.
   for (const row of [...m.rows].reverse()) {
-    const drawn = drawRow(m, row, colours(row.agent.id), t, selected)
+    const drawn = drawRow(m, row, colours, t, selected)
     art += drawn.art
     labels.push({ y: row.y, html: drawn.labels })
   }
@@ -257,8 +271,10 @@ export function drawCard(agent, all, t, now, colour) {
     ? [spent > 0 ? t.took(spent, agent.plan) : '']
     : [spent >= 0 && spent !== null ? t.elapsed(spent) : '', agent.plan ? t.plan(agent.plan) : t.noPlan].filter(Boolean)
   const steps = agent.steps.filter((text, i) => i < agent.steps.length - 1 || text !== agent.say).slice(-5)
+  // Its predecessors, with what stopped each of them.
+  const earlier = agent.before.map((one) => `${esc([agentName(one.kind), one.name === agent.name ? '' : one.name].filter(Boolean).join(' · '))}<br><span class="when">${[timeText(one, t, now), esc(one.say)].filter(Boolean).join(t.lang === 'en' ? ': ' : '：')}</span>`).join('<br>')
   return `<h2>${logo(agent.kind)}<span>${esc(agent.name)}</span><button type="button" class="plain" data-close>${t.close}</button></h2>
 <p class="when ${agent.state}${isLate(agent, now) ? ' wait' : ''}">${timeText(agent, t, now)}</p>
 ${agent.say || steps.length ? `<ol style="--c:${colour}">${steps.map((text) => `<li>${esc(text)}</li>`).join('')}${agent.say ? `<li class="last">${esc(agent.say)}</li>` : ''}</ol>` : ''}
-<dl>${row(t.task, agent.task && agent.task !== agent.name ? esc(agent.task) : '')}${started ? row(t.map, t.dispatched(started)) : ''}${row(t.timing, timing.join(t.lang === 'en' ? ', ' : '，'))}${row(t.tools, agent.tools.map((tool) => esc(tool === agent.tool ? t.using(t.tool(tool)) : t.tool(tool))).join(t.lang === 'en' ? ', ' : '、'))}${row(t.where, esc(agent.workspace))}${row(t.type, esc(`${agentName(agent.kind)} ${agent.chat ? t.chat : t.terminal}`))}${row(t.by, parent && esc(parent.name))}</dl>`
+<dl>${row(t.task, agent.task && agent.task !== agent.name ? esc(agent.task) : '')}${started ? row(t.map, t.dispatched(started)) : ''}${row(t.before, earlier)}${row(t.timing, timing.join(t.lang === 'en' ? ', ' : '，'))}${row(t.tools, agent.tools.map((tool) => esc(tool === agent.tool ? t.using(t.tool(tool)) : t.tool(tool))).join(t.lang === 'en' ? ', ' : '、'))}${row(t.where, esc(agent.workspace))}${row(t.type, esc(`${agentName(agent.kind)} ${agent.chat ? t.chat : t.terminal}`))}${row(t.by, parent && esc(parent.name))}</dl>`
 }
