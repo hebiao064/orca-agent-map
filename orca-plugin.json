@@ -4,7 +4,7 @@
   "name": "Agent Map",
   "version": "0.1.0",
   "description": "A transit map of your agents: who started whom, what each is doing now, and roughly how long is left.",
-  "engines": { "orca": ">=1.4.246" },
+  "engines": { "orca": ">=1.4.248" },
   "execution": "trusted-worker",
   "pluginApi": 1,
   "main": "src/worker.js",
@@ -24,6 +24,7 @@
   },
   "capabilities": [
     { "kind": "agent:read" },
+    { "kind": "workspace:write" },
     { "kind": "storage:own" },
     { "kind": "settings:own" }
   ]

@@ -91,6 +91,11 @@ button { font: inherit; color: inherit; }
 .use .ic { border-color: var(--ink); background: var(--ink); color: var(--land); }
 /* A logo keeps its own colours, so in use it gets a stronger frame instead of a filled one. */
 .ic.own, .use .ic.own { background: none; color: var(--ink); }
+.info { position: absolute; z-index: 1; display: grid; width: 24px; height: 24px; place-items: center; padding: 0; border: 0; border-radius: 6px; background: var(--land); color: var(--dim); cursor: pointer; opacity: 0; }
+.lb:hover + .info, .lb:focus-visible + .info, .info:hover, .info:focus-visible, .info.on { opacity: 1; }
+.info:hover { color: var(--ink); }
+@media (hover: none) { .info { opacity: 1; } }
+.lb[data-id]:hover b { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
 .lb.sub { display: flex; gap: 7px; align-items: center; height: 18px; white-space: nowrap; }
 .lb.sub b { min-width: 0; overflow: hidden; font-weight: 400; text-overflow: ellipsis; }
 .lb.sub em { flex: none; color: var(--dim); font-style: normal; }

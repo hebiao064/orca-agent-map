@@ -20,6 +20,7 @@ let interval = 5
 let snapshot = null
 let failing = false
 let selected = null
+let missed = null
 let states = new Map()
 let drawn = ''
 const open = new Set()
@@ -90,14 +91,14 @@ function render() {
     const colours = pickColours(view.shown.flatMap((agent) => [agent.id, ...agent.before.map((one) => one.id)]))
     card = view.shown.find((agent) => agent.id === selected) ?? null
     if (!card) selected = null
-    html = `${header(t, now, view)}<main class="map" aria-label="${t.map}" style="height:${map.height}px">${drawMap(map, t, colours, selected)}${card ? `<section class="card" aria-label="${esc(card.name)}">${drawCard(card, snapshot.agents, t, now, colours(card.id))}</section>` : ''}</main>`
+    html = `${header(t, now, view)}<main class="map" aria-label="${t.map}" style="height:${map.height}px">${drawMap(map, t, colours, selected)}${card ? `<section class="card" aria-label="${esc(card.name)}">${drawCard(card, snapshot.agents, t, now, colours(card.id), missed === card.id ? t.notOpened : undefined)}</section>` : ''}</main>`
     if (card) app.dataset.place = JSON.stringify(placeOf(map, card))
   }
   html += footer(t)
   if (html === drawn) return
   drawn = html
   const active = document.activeElement
-  const back = active && app.contains(active) ? active.id ? `#${active.id}` : ['id', 'fold'].filter((k) => active.dataset[k]).map((k) => `button[data-${k}="${CSS.escape(active.dataset[k])}"]`)[0] : null
+  const back = active && app.contains(active) ? active.id ? `#${active.id}` : ['id', 'info', 'fold'].filter((k) => active.dataset[k]).map((k) => `button[data-${k}="${CSS.escape(active.dataset[k])}"]`)[0] : null
   app.innerHTML = html
   if (card) place()
   if (back) app.querySelector(back)?.focus({ preventScroll: true })
@@ -187,8 +188,21 @@ tools.addEventListener('change', (event) => {
   orca.storage.set('interval', interval).catch(() => {})
 })
 
+/** Goes to the agent's session in Orca. When there is none to go to, the card tells what is known. */
+async function goTo(id) {
+  missed = null
+  const agent = snapshot.agents.find((one) => one.id === id)
+  if (agent?.closed) return choose(id)
+  if (selected) choose(selected)
+  const { opened } = await orca.plugin.request('map.open', { id }).catch(() => ({ opened: false }))
+  if (opened || !snapshot.agents.some((one) => one.id === id)) return
+  missed = id
+  if (selected !== id) choose(id)
+}
+
 function choose(id) {
   selected = selected === id ? null : id
+  if (selected !== missed) missed = null
   render()
   if (selected) app.querySelector('.card')?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 }
@@ -210,15 +224,17 @@ app.addEventListener('click', (event) => {
     open.has(key) ? open.delete(key) : open.add(key)
     return render()
   }
+  const details = at('[data-info]')
+  if (details) return choose(details.dataset.info)
   const target = at('[data-id]')
-  if (target) choose(target.dataset.id)
+  if (target) goTo(target.dataset.id)
   else if (selected) choose(selected)
 })
 function close() {
   const id = selected
   selected = null
   render()
-  app.querySelector(`button[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
+  app.querySelector(`button[data-info="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
 }
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && selected) close()

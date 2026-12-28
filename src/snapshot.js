@@ -279,7 +279,8 @@ function joinHandovers(agents, rows, byAgent, { workers = [], dispatches, models
         say: failureOf(is),
         tools: [],
         steps: [],
-        before
+        before,
+        closed: true
       }
       agents[agents.indexOf(from)] = next
       from = next

@@ -141,6 +141,17 @@ test('keeps what agents say off the map, for the card to show', () => {
   assert.match(drawCard(agents.find((one) => one.id === 'pay'), agents, textFor('zh'), NOW, 'red'), /两种付款方式先做哪一种？/)
 })
 
+test('every agent on the map can be opened and has details', () => {
+  for (const width of [280, 800]) {
+    const { html } = draw(crowd('zh', NOW), width, 'zh')
+    const ids = (name) => new Set([...html.matchAll(new RegExp(`data-${name}="([^"]+)"`, 'g'))].map((match) => match[1]))
+    assert.deepEqual(ids('info'), ids('id'))
+  }
+  const [trip] = single('zh', NOW).agents
+  assert.match(drawCard({ ...trip, closed: true }, [], textFor('zh'), NOW, 'red'), /这个会话已经关闭/)
+  assert.doesNotMatch(drawCard(trip, [], textFor('zh'), NOW, 'red'), /会话/)
+})
+
 test('one job keeps one line when another agent takes it over', () => {
   const snapshot = relay('zh', NOW)
   assert.equal(countAgents(snapshot.agents, NOW).fail, 0)

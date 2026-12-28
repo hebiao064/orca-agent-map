@@ -37,6 +37,10 @@ function icon(tool) {
   return `<span class="ic"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[tool] ?? ICONS.other}</svg></span>`
 }
 
+/** Opens the card. Clicking the agent itself goes to its session. */
+const info = (agent, right, top, t, selected) =>
+  `<button type="button" class="info ${selected === agent.id ? 'on' : ''}" data-info="${esc(agent.id)}" aria-label="${esc(`${t.details}: ${agent.name}`)}" title="${t.details}" aria-expanded="${selected === agent.id}" style="left:${right - 24}px;top:${top}px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.4v3.4M8 5.1v.01"/></svg></button>`
+
 /** A polyline with rounded corners. */
 export function rounded(points, radius) {
   let d = `M${points[0]}`
@@ -166,7 +170,7 @@ function drawRow(m, row, colours, t, selected) {
       // How long it has run matters less than what it is, so the name wins the space.
       if (sub.state !== 'wait' && !known && textWidth(sub.name) + textWidth(time) + 40 > m.W - left) time = ''
       const target = sub.agent ? sub.id : agent.id
-      labels += `<button type="button" class="lb sub ${selected === agent.id || selected === target ? 'on' : ''}" tabindex="${sub.agent ? 0 : -1}" data-id="${esc(target)}" title="${esc(sub.name)}" style="left:${left}px;top:${sub.y - 9}px;max-width:${m.W - left - 8}px">${sub.agent ? logo(sub.kind) : ''}${sub.tool && !(S && sub.agent) ? icon(sub.tool) : ''}<b>${esc(sub.name)}</b>${time ? `<em>${time}</em>` : ''}</button>`
+      labels += `<button type="button" class="lb sub ${selected === agent.id || selected === target ? 'on' : ''}" tabindex="${sub.agent ? 0 : -1}" data-id="${esc(target)}" title="${esc(sub.name)}" style="left:${left}px;top:${sub.y - 9}px;max-width:${m.W - left - 8}px">${sub.agent ? logo(sub.kind) : ''}${sub.tool && !(S && sub.agent) ? icon(sub.tool) : ''}<b>${esc(sub.name)}</b>${time ? `<em>${time}</em>` : ''}</button>${sub.agent ? info(sub, m.W - 4, sub.y - 12, t, selected) : ''}`
     }
     if (row.moreSubs) labels += `<span class="lb rest" style="left:${river + half + (S ? 10 : 16)}px;top:${row.moreSubs.y - 14}px">${t.moreSubs(row.moreSubs.count)}</span>`
   }
@@ -198,7 +202,7 @@ function drawRow(m, row, colours, t, selected) {
     : ''
   const aria = `${agent.name}, ${agent.kind ? `${agentName(agent.kind)}, ` : ''}${t.states[agent.state]}, ${timeText(agent, t, now)}${last ? `, ${t.tookOver(agentName(last.kind), last.state)}` : ''}`
   // Before its branches, so the keyboard reaches them in reading order.
-  labels = `<button type="button" class="lb ${agent.state}${over && S ? ' tight' : ''} ${selected === agent.id ? 'on' : ''}" data-id="${esc(agent.id)}" aria-label="${esc(aria)}" aria-expanded="${selected === agent.id}" style="left:${left}px;top:${y - (over && S ? 19 : 31)}px;width:${width}px"><span class="n">${logo(agent.kind)}<b title="${esc(agent.name)}">${esc(agent.name)}</b>${inline ? time : ''}</span><span class="x">${inline ? '' : time}${took ? `<span class="p">${took}</span>` : ''}${tools}</span></button>` + labels
+  labels = `<button type="button" class="lb ${agent.state}${over && S ? ' tight' : ''} ${selected === agent.id ? 'on' : ''}" data-id="${esc(agent.id)}" aria-label="${esc(aria)}" style="left:${left}px;top:${y - (over && S ? 19 : 31)}px;width:${width}px"><span class="n">${logo(agent.kind)}<b title="${esc(agent.name)}">${esc(agent.name)}</b>${inline ? time : ''}</span><span class="x">${inline ? '' : time}${took ? `<span class="p">${took}</span>` : ''}${tools}</span></button>${info(agent, left + width + (S ? 4 : 0), y - (over && S ? 21 : 33), t, selected)}` + labels
   const on = selected === agent.id || row.subs.some((sub) => sub.agent && sub.id === selected)
   return { art: `<g class="g ${on ? 'on' : ''}">${art}</g>`, labels }
 }
@@ -227,7 +231,7 @@ export function drawMap(m, t, colours, selected) {
     const wait = at.hub.state === 'wait' ? `<span class="tm late">${t.waiting(m.now - at.hub.since)}</span>` : ''
     labels.push({
       y: at.y,
-      html: `<button type="button" class="lb hub ${selected === at.hub.id ? 'on' : ''}" data-id="${esc(at.hub.id)}" aria-expanded="${selected === at.hub.id}" aria-label="${esc(`${at.hub.name}, ${t.dispatched(at.total)}${at.hub.state === 'wait' ? `, ${t.waiting(m.now - at.hub.since)}` : ''}`)}" style="left:${at.left}px;top:${top}px;width:${width}px">${logo(at.hub.kind)}<b title="${esc(at.hub.name)}">${esc(at.hub.name)}</b>${wait}</button>`
+      html: `<button type="button" class="lb hub ${selected === at.hub.id ? 'on' : ''}" data-id="${esc(at.hub.id)}" aria-label="${esc(`${at.hub.name}, ${t.dispatched(at.total)}${at.hub.state === 'wait' ? `, ${t.waiting(m.now - at.hub.since)}` : ''}`)}" style="left:${at.left}px;top:${top}px;width:${width}px">${logo(at.hub.kind)}<b title="${esc(at.hub.name)}">${esc(at.hub.name)}</b>${wait}</button>${info(at.hub, at.left + width + (m.S ? 4 : 0), top - 2, t, selected)}`
     })
   }
   for (const one of m.folds) {
@@ -238,7 +242,8 @@ export function drawMap(m, t, colours, selected) {
   return `<svg class="m" width="${m.W}" height="${m.height}" viewBox="0 0 ${m.W} ${m.height}" aria-hidden="true">${background(m, t)}${art}</svg>${labels.map(({ html }) => html).join('')}`
 }
 
-export function drawCard(agent, all, t, now, colour) {
+/** `note` says why the click did not lead to the session. */
+export function drawCard(agent, all, t, now, colour, note = agent.closed ? t.closed : '') {
   const parent = all.find((one) => one.id === agent.parent)
   const started = all.filter((one) => one.parent === agent.id).length
   const row = (name, value) => (value ? `<dt>${name}</dt><dd>${value}</dd>` : '')
@@ -250,7 +255,7 @@ export function drawCard(agent, all, t, now, colour) {
   // Its predecessors, with what stopped each of them.
   const earlier = agent.before.map((one) => `${esc([agentName(one.kind), one.name === agent.name ? '' : one.name].filter(Boolean).join(' · '))}<br><span class="when">${[timeText(one, t, now), esc(one.say)].filter(Boolean).join(t.lang === 'en' ? ': ' : '：')}</span>`).join('<br>')
   return `<h2>${logo(agent.kind)}<span>${esc(agent.name)}</span><button type="button" class="plain" data-close>${t.close}</button></h2>
-<p class="when ${agent.state}${isLate(agent, now) ? ' wait' : ''}">${timeText(agent, t, now)}</p>
+<p class="when ${agent.state}${isLate(agent, now) ? ' wait' : ''}">${timeText(agent, t, now)}</p>${note ? `<p class="when">${note}</p>` : ''}
 ${agent.say || steps.length ? `<ol style="--c:${colour}">${steps.map((text) => `<li>${esc(text)}</li>`).join('')}${agent.say ? `<li class="last">${esc(agent.say)}</li>` : ''}</ol>` : ''}
 <dl>${row(t.task, agent.task && agent.task !== agent.name ? esc(agent.task) : '')}${started ? row(t.map, t.dispatched(started)) : ''}${row(t.before, earlier)}${row(t.timing, timing.join(t.lang === 'en' ? ', ' : '，'))}${row(t.tools, agent.tools.map((tool) => esc(tool === agent.tool ? t.using(t.tool(tool)) : t.tool(tool))).join(t.lang === 'en' ? ', ' : '、'))}${row(t.where, esc(agent.workspace))}${row(t.type, esc(`${agentName(agent.kind)} ${agent.chat ? t.chat : t.terminal}`))}${row(t.by, parent && esc(parent.name))}</dl>`
 }

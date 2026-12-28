@@ -2,7 +2,7 @@ import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import { buildSnapshot } from '../src/snapshot.js'
 import * as plugin from '../src/worker.js'
 
-const { createReader } = plugin
+const { createReader, show } = plugin
 const NOW = Date.parse('2026-01-01T12:00:00Z')
 const M = 60_000
 const row = (id, over = {}) => ({ paneKey: `pane-${id}`, orcaSessionId: id, address: `orca_session_id:${id}`, state: 'working', stateStartedAt: NOW - 10 * M, conversationName: id, agentType: 'claude', ...over })
@@ -137,10 +137,12 @@ test('an agent that took over a failed one continues its line, even once it is c
   assert.deepEqual(rest, [])
   assert.deepEqual([b.id, b.name, b.kind, b.state, b.since, b.start, b.parent, b.workspace], ['b', 'Audit', 'claude', 'done', NOW - 5 * M, NOW - 19 * M, 'lead', 'audit'])
   assert.deepEqual(b.before.map((one) => [one.id, one.kind, one.state, one.say]), [['a', 'codex', 'fail', 'Stopped by a safety check.']])
+  assert.equal(b.closed, true)
   // While Orca still lists it, it speaks for itself.
   const [open, ...others] = audit(relayed({ rows: [row('b', { conversationName: 'Audit, continued' })], next: { status: 'dispatched', completed_at: null }, nextWorker: { dispatchStatus: 'dispatched' } }))
   assert.deepEqual(others, [])
   assert.deepEqual([open.name, open.state, open.before[0].id], ['Audit, continued', 'busy', 'a'])
+  assert.ok(!open.closed)
 })
 
 test('claims no handover it cannot be sure of', () => {
@@ -230,6 +232,24 @@ test('loads in a plugin worker', async () => {
   const worker = await mountWorker(plugin, { host: mockHost() })
   assert.deepEqual(worker.refusals, [])
   await worker.deactivate()
+})
+
+test('a click shows the session, a terminal by its pane and a chat by its workspace', async () => {
+  const listed = ps(row('chat'), row('term', { address: 'term_1' }), row('gone', { address: 'term_2' }))
+  let reads = 0
+  const reader = createReader({ now: () => NOW, run: async (args) => (args[0] === 'worktree' ? (reads++, listed) : { workers: [] }) })
+  const calls = []
+  const call = async (method, params) => {
+    calls.push([method, ...Object.values(params)])
+    if (params.terminalId === 'term_2') throw new Error('terminal_exited')
+    return method === 'terminal.focus' ? { focused: true } : { opened: true }
+  }
+  // Works right after Orca restarted the worker, and reads again only for an agent it does not know.
+  for (const id of ['chat', 'term', 'gone']) assert.equal(await show(id, reader, { call }), true)
+  assert.equal(reads, 1)
+  assert.deepEqual(calls, [['workspace.open', 'w1'], ['terminal.focus', 'term_1'], ['terminal.focus', 'term_2'], ['workspace.open', 'w1']])
+  assert.equal(await show('closed', reader, { call }), false)
+  assert.equal(await show('chat', reader, { call: () => Promise.reject(new Error('not_found')) }), false)
 })
 
 test('knows which workspace is on screen', () => {

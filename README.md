@@ -11,15 +11,15 @@ Agent Map puts a transit map in Orca’s right sidebar. When several agents are 
   </picture>
 </p>
 
-In this example, **Payment flow** has been waiting 12 minutes for an answer. Click it to read the question. Follow the blue line back to **Product lead** to see who assigned it. The logo tells you which agent is running the job.
+In this example, **Payment flow** has been waiting 12 minutes for an answer. Click it to go to its session and reply. Follow the blue line back to **Product lead** to see who assigned it. The logo tells you which agent is running the job.
 
 By default you see the current workspace and its teams, including teammates working elsewhere. If the line at the top turns orange, someone in another workspace needs you. Click it to see everyone.
 
-The river marks the present. Track to the right shows roughly how much time is left. Orange dots mean the estimate has passed. A red × means failure, a check means done and a dash means stopped. A small gray × or dash partway along a line means that agent didn’t finish and another one took over. Click the line to see why. Agents you start yourself get separate lines. Thin branches are subagents, which disappear when Orca stops listing them.
+The river marks the present. Track to the right shows roughly how much time is left. Orange dots mean the estimate has passed. A red × means failure, a check means done and a dash means stopped. A small gray × or dash partway along a line means that agent didn’t finish and another one took over. Point at a task and click ⓘ for details, such as why the first one stopped. Agents you start yourself get separate lines. Thin branches are subagents, which disappear when Orca stops listing them.
 
 ## Install
 
-Use Orca 1.4.246 or later.
+Use Orca 1.4.248 or later.
 
 ```sh
 orca plugin system on
@@ -30,7 +30,7 @@ Review the permissions and run the approval command Orca prints. The panel follo
 
 The plugin runs as a trusted worker. It uses `agent:read` to refresh status when agents change, `settings:own` for language and `storage:own` for the workspace filter and refresh interval. Local storage also keeps timing, tools and short progress notes for up to seven days after an agent disappears.
 
-The map is **read-only**. You still answer questions, start jobs and stop agents in Orca.
+Clicking an agent takes you to its session in Orca. For a terminal that is the exact pane. For a chat it is the workspace, which opens on the tab you last used there. That is all the map does: you still answer questions, start jobs and stop agents in Orca. Opening sessions needs `workspace:write`, which would also let a plugin rename workspaces or open files. This one uses it only to open what you click.
 
 The panel refreshes when agents report activity. You can also refresh by hand or set a timer for 1, 5, 15 or 30 minutes. The default is five minutes. Turning off the timer still leaves activity updates on. The worker reads status through `orca worktree ps`, `orca orchestration worker-list`, `orca orchestration dispatch-show` and `orca orchestration worker-show`.
 
@@ -73,15 +73,15 @@ Agent logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (Copyr
 
 ## 中文说明
 
-同时开了好几个 agent，哪个在等你回话？看 Orca 右侧栏的地铁图，先找橙色问号。上图里，做支付流程的 agent 已经等了 12 分钟，点开能看到它在问什么。顺着蓝线往回看，就知道任务是谁派的。
+同时开了好几个 agent，哪个在等你回话？看 Orca 右侧栏的地铁图，先找橙色问号。上图里，做支付流程的 agent 已经等了 12 分钟，点一下就能跳到它的会话去回复。顺着蓝线往回看，就知道任务是谁派的。
 
 默认只画当前工作区和同一团队的 agent，派到别处的队友也能看见。顶部那行字变橙色，说明其他工作区有人等你，点一下就能看全部。
 
-河是现在，右边的线越长，预计还要等得越久，长度只看个大概。橙色虚线表示晚点，红叉是失败，对勾是完成，横杠是中断。线中间有个灰色小叉或横杠，说明前一个 agent 没做完，由另一个接手了，点开能看到原因。名字前的图标能认出 Claude、Codex 或 Grok。自己开的 agent 单独走一条线，细岔线是子任务，Orca 不再列出它时，图上也就看不到了。
+河是现在，右边的线越长，预计还要等得越久，长度只看个大概。橙色虚线表示晚点，红叉是失败，对勾是完成，横杠是中断。线中间有个灰色小叉或横杠，说明前一个 agent 没做完，由另一个接手了。鼠标移到任务上，点右边的 ⓘ 能看到原因和其他详情。名字前的图标能认出 Claude、Codex 或 Grok。自己开的 agent 单独走一条线，细岔线是子任务，Orca 不再列出它时，图上也就看不到了。
 
-[安装命令](#install)需要 Orca 1.4.246 或更新版本。核对权限后，照 Orca 给的命令批准。界面默认跟随 Orca，底部能切换中英文。
+[安装命令](#install)需要 Orca 1.4.248 或更新版本。核对权限后，照 Orca 给的命令批准。界面默认跟随 Orca，底部能切换中英文。
 
-**这里只看进度。** 回复、派活和停止任务都得回 Orca 操作。插件以受信任的 worker 运行，需要读取 agent 状态（`agent:read`）、保存语言偏好（`settings:own`），以及在本机记住显示范围、刷新间隔、时间、工具和简短的进度说明（`storage:own`）。这些记录在 agent 消失 7 天后清理。agent 有动静时地图会刷新，也可以手动刷新。定时刷新默认每 5 分钟一次，关掉后仍会跟着 agent 的活动更新。疑似密钥、邮箱和地址会先遮掉，不存聊天记录，也不往外发数据。
+**点一下 agent，就会跳到它在 Orca 里的会话。** 终端会跳到那一格，聊天会打开它所在的工作区，显示你上次停留的标签页。除此之外只看进度，回复、派活和停止任务都得回 Orca 操作。插件以受信任的 worker 运行，需要读取 agent 状态（`agent:read`）、打开会话（`workspace:write`，这项权限也能改工作区名字、打开文件，但插件只用它打开你点的会话）、保存语言偏好（`settings:own`），以及在本机记住显示范围、刷新间隔、时间、工具和简短的进度说明（`storage:own`）。这些记录在 agent 消失 7 天后清理。agent 有动静时地图会刷新，也可以手动刷新。定时刷新默认每 5 分钟一次，关掉后仍会跟着 agent 的活动更新。疑似密钥、邮箱和地址会先遮掉，不存聊天记录，也不往外发数据。
 
 图上只写「已进行」多久，没写还要多久？说明 agent 没报预计时间。让 agent 开工时自己估一下还要多久，计划有变再更新。总管派出的 agent 把这行写进任务备注就行。
 

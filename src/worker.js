@@ -1,4 +1,5 @@
-// Reads agent status through the orca CLI. Reads only when an open panel asks, and changes nothing.
+// Reads agent status through the orca CLI, only when an open panel asks. It never changes an agent;
+// the one thing it does in Orca is show the session a person clicked.
 import { execFile } from 'node:child_process'
 import { buildSnapshot, dispatchesByAgent, heirsOf, idOf, rowOf, rowsOf } from './snapshot.js'
 
@@ -36,6 +37,7 @@ export function createReader({ run = runCli, now = Date.now, load = async () => 
   let known = ''
   let pending = null
   let last = null
+  let listed = []
   const dispatches = new Map()
   const readAt = new Map()
   const models = new Map()
@@ -87,7 +89,7 @@ export function createReader({ run = runCli, now = Date.now, load = async () => 
     memory ??= (await load()) ?? {}
     const old = now() - workersAt > WORKERS_EVERY
     const [ps] = await Promise.all([run(READS.agents), old && readWorkers()])
-    const rows = rowsOf(ps)
+    const rows = (listed = rowsOf(ps))
     const key = rows.map(({ agent }) => `${agent.paneKey}:${agent.state}`).join()
     if (key !== known && !old) await readWorkers()
     known = key
@@ -104,8 +106,27 @@ export function createReader({ run = runCli, now = Date.now, load = async () => 
   return {
     read: () => (pending ??= read().finally(() => (pending = null))),
     /** What the last read found, or null. Kept in memory only. */
-    last: () => last
+    last: () => last,
+    /** Where Orca has this agent, or null when it no longer lists it. */
+    async where(id) {
+      const find = () => listed.find(({ agent }) => idOf(agent) === id)
+      if (!find()) listed = rowsOf(await run(READS.agents))
+      const { agent, workspace } = find() ?? {}
+      return agent ? { workspaceId: workspace.worktreeId, terminalId: /^term_/.test(agent.address) ? agent.address : null } : null
+    }
   }
+}
+
+/** Shows an agent as clicking it in Orca's own sidebar does. Resolves to false when it could not. */
+export async function show(id, reader, host) {
+  const at = await reader.where(id)
+  if (!at) return false
+  if (at.terminalId) {
+    const pane = await host.call('terminal.focus', { terminalId: at.terminalId }).catch(() => null)
+    if (pane) return pane.focused
+  }
+  // Orca lets plugins open a chat's workspace, not the chat itself; it comes back to the tab last used there.
+  return host.call('workspace.open', { workspaceId: at.workspaceId }).then(() => true, () => false)
 }
 
 export default function activate(orca) {
@@ -113,5 +134,6 @@ export default function activate(orca) {
     load: () => orca.storage.get('seen'),
     save: (memory) => orca.storage.set('seen', memory)
   })
+  orca.panels.handle('map.open', async ({ id }) => ({ opened: await show(id, reader, orca.host) }))
   orca.panels.handle('map.read', (input) => (input?.last ? reader.last() : reader.read()))
 }
