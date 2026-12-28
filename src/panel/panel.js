@@ -165,7 +165,7 @@ app.addEventListener('click', (event) => {
   if (scoped) {
     scope = scoped.dataset.scope
     render()
-    return void orca.settings.set('scope', scope).catch(() => {})
+    return void orca.storage.set('scope', scope).catch(() => {})
   }
   const folded = at('[data-fold]')
   if (folded) {
@@ -193,12 +193,11 @@ app.addEventListener('change', (event) => {
   orca.settings.set('language', language).catch(() => {})
 })
 
-async function readSettings() {
-  const read = (key) => orca.settings.get(key).catch(() => null)
-  ;[language, scope] = [(await read('language')) ?? 'auto', (await read('scope')) ?? 'workspace']
+async function readLanguage() {
+  language = (await orca.settings.get('language').catch(() => null)) ?? 'auto'
   render()
 }
-orca.settings.onDidChange(readSettings)
+orca.settings.onDidChange(readLanguage)
 orca.on('agent.status.changed', refreshSoon)
 orca.on('theme', () => render())
 document.addEventListener('visibilitychange', () => document.hidden || refreshSoon())
@@ -206,5 +205,6 @@ new ResizeObserver(() => render()).observe(document.documentElement)
 // Keeps "3 minutes" honest between reads.
 setInterval(render, 20_000)
 
-await readSettings()
+scope = (await orca.storage.get('scope').catch(() => null)) ?? scope
+await readLanguage()
 await refresh()

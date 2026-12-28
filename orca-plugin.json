@@ -19,15 +19,6 @@
         "default": "auto",
         "enum": ["auto", "zh", "en"],
         "enumLabels": ["Auto / 自动", "中文", "English"]
-      },
-      {
-        "key": "scope",
-        "title": "Show / 显示",
-        "description": "Which agents the map draws. 地图上画哪些 agent。",
-        "type": "string",
-        "default": "workspace",
-        "enum": ["workspace", "all"],
-        "enumLabels": ["Workspace on screen / 当前工作区", "All workspaces / 所有工作区"]
       }
     ]
   },
