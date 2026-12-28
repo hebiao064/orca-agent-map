@@ -3,8 +3,11 @@ const SOON = 1_000
 const CALM = 10_000
 const RETRY = 30_000
 
-/** @param {{ read: () => Promise<boolean> }} options read resolves to false when it could not read */
-export function createRefresher({ read, every, now = Date.now, later = setTimeout, cancel = clearTimeout }) {
+/**
+ * @param {{ read: () => Promise<boolean>, ready?: () => Promise<void> | null }} options
+ * read resolves to false when it could not read; ready holds a read back until someone can see it
+ */
+export function createRefresher({ read, every, ready = () => null, now = Date.now, later = setTimeout, cancel = clearTimeout }) {
   let readAt = -Infinity
   let due = Infinity
   let wanted = Infinity
@@ -19,12 +22,18 @@ export function createRefresher({ read, every, now = Date.now, later = setTimeou
       timer = later(run, Math.max(0, at - now()))
     }
   }
+  function start() {
+    // Covers whatever happened while it was held back.
+    wanted = Infinity
+    readAt = now()
+    return read()
+  }
   function run() {
     if (running) return running
     cancel(timer)
-    due = wanted = Infinity
-    readAt = now()
-    running = read()
+    due = Infinity
+    const held = ready()
+    running = (held ? held.then(start) : start())
       .catch(() => false)
       .then((ok) => {
         running = null

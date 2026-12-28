@@ -4,12 +4,12 @@
   "name": "Agent Map",
   "version": "0.1.0",
   "description": "A transit map of your agents: who started whom, what each is doing now, and roughly how long is left.",
-  "engines": { "orca": ">=1.4.248" },
+  "engines": { "orca": ">=1.4.291" },
   "execution": "trusted-worker",
   "pluginApi": 1,
   "main": "src/worker.js",
   "contributes": {
-    "panels": [{ "id": "map", "title": "Agent Map", "icon": "activity", "entry": "src/panel/index.html" }],
+    "panels": [{ "id": "map", "title": "Agent Map", "icon": "activity", "entry": "src/panel/index.html", "whenHidden": "keep" }],
     "settings": [
       {
         "key": "language",

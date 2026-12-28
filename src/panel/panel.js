@@ -2,12 +2,15 @@ import { textFor } from '../shared/text.js'
 import { NARROW, countAgents, everyone, layout, seenFrom, splitByPlace } from './layout.js'
 import { colourPicker, drawCard, drawMap, esc } from './map.js'
 import { SPRITE } from './logos.js'
+import { patch } from './patch.js'
 import { createRefresher } from './refresh.js'
 
 const MINUTE = 60_000
 /** Minutes between timed reads; 0 reads only when something happens. */
 const INTERVALS = [1, 5, 15, 30, 0]
 const LOOK = 1_000
+/** Opening usually takes less than this. Only a slower one says that it is loading. */
+const PATIENCE = 500
 const app = document.getElementById('app')
 const tools = document.getElementById('tools')
 const live = document.getElementById('live')
@@ -73,6 +76,7 @@ function render() {
   const t = text()
   const now = Date.now()
   const width = document.documentElement.clientWidth
+  if (!width || (!snapshot && !failing && performance.now() < PATIENCE)) return
   document.documentElement.lang = t.lang
   document.title = t.map
   drawTools(t)
@@ -99,9 +103,12 @@ function render() {
   drawn = html
   const active = document.activeElement
   const back = active && app.contains(active) ? active.id ? `#${active.id}` : ['id', 'info', 'fold'].filter((k) => active.dataset[k]).map((k) => `button[data-${k}="${CSS.escape(active.dataset[k])}"]`)[0] : null
-  app.innerHTML = html
+  const next = document.createElement('template')
+  next.innerHTML = html
+  patch(app, next.content)
   if (card) place()
-  if (back) app.querySelector(back)?.focus({ preventScroll: true })
+  const kept = back && app.querySelector(back)
+  if (kept && kept !== document.activeElement) kept.focus({ preventScroll: true })
 }
 
 /** Beside the line it describes, and below its branches, so the line stays readable. */
@@ -131,10 +138,15 @@ function announce(next) {
   states = new Map(next.agents.map((agent) => [agent.id, agent.state]))
 }
 
+const pause = (ms) => new Promise((done) => setTimeout(done, ms))
+/** Resolves once the panel is on screen. Orca keeps a hidden panel but does not draw it, so what waits here rests until it is back. */
+async function shown() {
+  await new Promise(requestAnimationFrame)
+  while (!document.documentElement.clientWidth) await pause(LOOK)
+}
+
 /** Resolves to false when Orca could not be read. */
 async function read() {
-  // Orca closes a hidden panel; this covers a minimised window. The first read always runs, so the map is there on return.
-  if (document.hidden && snapshot) return true
   try {
     const next = await orca.plugin.request('map.read', {}, { timeoutMs: 30_000 })
     failing = false
@@ -146,7 +158,7 @@ async function read() {
   render()
   return !failing
 }
-const refresher = createRefresher({ read, every: interval * MINUTE })
+const refresher = createRefresher({ read, ready: () => snapshot && shown(), every: interval * MINUTE })
 
 const lastState = new Map()
 function onActivity({ paneKey, state } = {}) {
@@ -158,7 +170,6 @@ function onActivity({ paneKey, state } = {}) {
 /** Orca does not report a switch of workspaces, so this asks it which agents are on screen. It runs no command. */
 let onScreen = null
 async function look() {
-  if (document.hidden) return
   const answer = await orca.host.call('agents.list').catch(() => null)
   if (!answer) return
   const next = answer.agents.map((agent) => agent.sessionId ?? agent.terminalId ?? agent.title).sort().join()
@@ -172,6 +183,16 @@ async function look() {
     refresher.activity(true)
   }
   onScreen = next
+}
+
+async function watch() {
+  for (;;) {
+    await shown()
+    // Keeps "3 minutes" honest between reads.
+    render()
+    await look()
+    await pause(LOOK)
+  }
 }
 
 tools.addEventListener('click', (event) => {
@@ -253,22 +274,16 @@ async function readLanguage() {
 orca.settings.onDidChange(readLanguage)
 orca.on('agent.status.changed', onActivity)
 orca.on('theme', () => render())
-document.addEventListener('visibilitychange', () => document.hidden || refresher.activity(true))
 new ResizeObserver(() => render()).observe(document.documentElement)
-// Keeps "3 minutes" honest between reads.
-setInterval(render, 20_000)
-setInterval(look, LOOK)
+setTimeout(render, PATIENCE)
 
 const stored = (key) => orca.storage.get(key).catch(() => null)
-const before = orca.plugin.request('map.read', { last: true }).catch(() => null)
-const [shown, minutes] = await Promise.all([stored('scope'), stored('interval')])
-scope = shown ?? scope
+// All at once, so that the first thing on screen is the map as it was when the panel was last open.
+const [seen, minutes, , last] = await Promise.all([stored('scope'), stored('interval'), readLanguage(), orca.plugin.request('map.read', { last: true }).catch(() => null)])
+scope = seen ?? scope
 if (INTERVALS.includes(minutes)) interval = minutes
 refresher.setEvery(interval ? interval * MINUTE : Infinity)
-await readLanguage()
-look()
-// The map as it was when the panel was last open, while the first read runs.
-const last = await before
-snapshot ??= last
+snapshot = last
 if (snapshot) render()
-await refresher.now()
+refresher.now()
+watch()

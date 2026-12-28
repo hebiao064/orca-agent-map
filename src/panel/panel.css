@@ -51,6 +51,9 @@ button { font: inherit; color: inherit; }
 .narrow .head p { font-size: 12px; line-height: 18px; }
 .late, .head p.late { color: var(--wait-text); }
 
+/* Only what is new on screen fades in; a refresh changes the map in place. */
+#app > * { animation: arrive 0.18s ease-out; }
+@keyframes arrive { from { opacity: 0; } }
 .map { position: relative; flex: none; }
 .m { display: block; }
 .ln { fill: none; stroke-linejoin: round; stroke-linecap: round; }
@@ -139,7 +142,7 @@ button { font: inherit; color: inherit; }
 .foot select:hover, #tools select:hover { border-color: var(--hair); color: var(--ink); }
 
 @media (prefers-reduced-motion: reduce) {
-  .lamp { animation: none; }
+  .lamp, #app > * { animation: none; }
   .g, .lb { transition: none; }
 }
 @media (forced-colors: active) {

@@ -19,7 +19,7 @@ The river marks the present. Track to the right shows roughly how much time is l
 
 ## Install
 
-Use Orca 1.4.248 or later.
+Use Orca 1.4.291 or later.
 
 ```sh
 orca plugin system on
@@ -79,7 +79,7 @@ Agent logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (Copyr
 
 河是现在，右边的线越长，预计还要等得越久，长度只看个大概。超过预计时间的，会同时写出预计多久和已经进行了多久。红叉是失败，对勾是完成，横杠是中断。失败或中断的任务换了 agent 接着做，就会从那个红叉或横杠往下岔出一条新线。鼠标移到任务上，点右边的 ⓘ 能看到原因和其他详情。名字前的图标能认出 Claude、Codex 或 Grok。自己开的 agent 单独走一条线，细岔线是子任务，Orca 不再列出它时，图上也就看不到了。
 
-[安装命令](#install)需要 Orca 1.4.248 或更新版本。核对权限后，照 Orca 给的命令批准。界面默认跟随 Orca，底部能切换中英文。
+[安装命令](#install)需要 Orca 1.4.291 或更新版本。核对权限后，照 Orca 给的命令批准。界面默认跟随 Orca，底部能切换中英文。
 
 **点一下 agent，就会跳到它在 Orca 里的会话。** 终端会跳到那一格，聊天会打开它所在的工作区，显示你上次停留的标签页。除此之外只看进度，回复、派活和停止任务都得回 Orca 操作。插件以受信任的 worker 运行，需要读取 agent 状态（`agent:read`）、打开会话（`workspace:write`，这项权限也能改工作区名字、打开文件，但插件只用它打开你点的会话）、保存语言偏好（`settings:own`），以及在本机记住显示范围、刷新间隔、时间、工具和简短的进度说明（`storage:own`）。这些记录在 agent 消失 7 天后清理。agent 有动静时地图会刷新，也可以手动刷新。定时刷新默认每 5 分钟一次，关掉后仍会跟着 agent 的活动更新。疑似密钥、邮箱和地址会先遮掉，不存聊天记录，也不往外发数据。
 
