@@ -2,6 +2,7 @@ import { assert, test } from 'orca/testing'
 import { textFor } from '../src/shared/text.js'
 import { countAgents, layout, splitByPlace } from '../src/panel/layout.js'
 import { colourPicker, drawCard, drawMap } from '../src/panel/map.js'
+import { LOGOS, SPRITE, TOOL_LOGOS } from '../src/panel/logos.js'
 import { agent, atHome, atStore, crowd, demo, finished, nowhere, one as single, solo, urgent } from './fixture.js'
 
 const NOW = 1_800_000_000_000
@@ -129,8 +130,8 @@ test('folds finished agents that are not on the main line', () => {
 
 test('says which agent each one is', () => {
   const { html } = draw(crowd('zh', NOW), 800, 'zh')
-  for (const name of ['Claude', 'Codex', 'Grok']) assert.match(html, new RegExp(`class="logo" title="${name}"`))
-  assert.match(html, /class="logo letter" title="My-own"[^>]*>M</)
+  for (const name of ['Claude', 'Codex', 'Grok']) assert.match(html, new RegExp(`class="logo( tint)?" title="${name}"[^>]*><svg[^>]*><use href="#logo-${name.toLowerCase()}"`))
+  assert.match(html, /class="logo tint letter" title="My-own"[^>]*>M</)
   assert.match(html, /支付流程, Codex, 等你回复/)
   // An unknown or hostile id can only ever become text.
   assert.doesNotMatch(draw({ at: NOW, agents: [agent('a', { kind: '<img src=x>', since: NOW })] }, 280, 'en').html, /<img/)
@@ -147,4 +148,15 @@ test('shows the team of the workspace on screen, wherever its agents work', () =
   // A dispatched agent in a workspace of its own still belongs to its coordinator's team.
   const team = [agent('boss'), agent('a', { parent: 'boss', here: true }), agent('b', { parent: 'boss' }), agent('c')]
   assert.deepEqual(ids(splitByPlace(team).here), ['a', 'b', 'boss'])
+})
+
+test('draws every logo it refers to, from inside the plugin', () => {
+  const ids = [...SPRITE.matchAll(/ id="([^"]+)"/g)].map((match) => match[1])
+  assert.equal(new Set(ids).size, ids.length)
+  for (const [, id] of SPRITE.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids.includes(id), id)
+  const kinds = [...Object.keys(LOGOS), 'claude-code', 'opencode2', 'qwen-code', 'qoder-cn']
+  const { html } = draw({ at: NOW, agents: kinds.map((kind) => agent(kind, { kind, since: NOW, tools: Object.keys(TOOL_LOGOS), tool: 'codex' })) }, 800, 'en')
+  for (const [, id] of html.matchAll(/<use href="#([^"]+)"/g)) assert.ok(ids.includes(id), id)
+  assert.doesNotMatch(html, /logo[^"]* letter/)
+  assert.doesNotMatch(SPRITE, /https?:|<script|<image/)
 })

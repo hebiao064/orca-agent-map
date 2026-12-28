@@ -1,6 +1,7 @@
 import { textFor } from '../shared/text.js'
 import { NARROW, countAgents, layout, splitByPlace } from './layout.js'
 import { colourPicker, drawCard, drawMap, esc } from './map.js'
+import { SPRITE } from './logos.js'
 import { createRefresher } from './refresh.js'
 
 const MINUTE = 60_000
@@ -11,6 +12,7 @@ const app = document.getElementById('app')
 const tools = document.getElementById('tools')
 const live = document.getElementById('live')
 const pickColours = colourPicker()
+document.body.insertAdjacentHTML('beforeend', SPRITE)
 
 let language = 'auto'
 let scope = 'workspace'

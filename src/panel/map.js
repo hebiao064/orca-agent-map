@@ -2,14 +2,12 @@
 import { ended, isLate, textWidth } from './layout.js'
 import { agentKey, agentName } from '../shared/agents.js'
 import { feel } from '../shared/scale.js'
-import { LOGOS } from './logos.js'
+import { LOGOS, TINTS, TOOL_LOGOS } from './logos.js'
 
 export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
 const ICONS = {
-  chrome: '<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.3"/><path d="M8 5.7h5.5M6 9.2L3.2 4.5M10 9.2L7.3 14"/>',
   search: '<circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4L14 14"/>',
-  python: '<path d="M5.5 4L2 8l3.5 4M10.5 4L14 8l-3.5 4"/>',
   edit: '<path d="M3 13l.6-2.8L10.8 3 13 5.2 5.8 12.4z"/>',
   read: '<path d="M4 2.5h5.5L12 5v8.5H4zM6 7.5h4M6 10h4"/>',
   shell: '<path d="M3 5l3 3-3 3M8 12h5"/>',
@@ -20,20 +18,34 @@ const ICONS = {
   agents: '<circle cx="4" cy="4" r="2"/><circle cx="12" cy="12" r="2"/><path d="M4 6v3a3 3 0 0 0 3 3h3"/>',
   other: '<circle cx="8" cy="8" r="2.5"/>'
 }
-const logoPath = (kind) => `<path fill="currentColor" fill-rule="evenodd" stroke="none" d="${LOGOS[agentKey(kind)]}"/>`
+const mark = (key, size) => `<svg width="${size}" height="${size}" aria-hidden="true"><use href="#logo-${key}"/></svg>`
+
+/** The colour of an agent without colours of its own: always the same one for the same name. */
+function hueOf(kind) {
+  const hues = Object.values(TINTS)
+  let sum = 0
+  for (const c of String(kind)) sum = (sum * 31 + c.codePointAt(0)) % 9973
+  return hues[sum % hues.length]
+}
 
 /** Which agent this is, before its name. One without a known logo gets its first letter. */
 function logo(kind) {
   if (!kind) return ''
   const name = esc(agentName(kind))
-  return LOGOS[agentKey(kind)]
-    ? `<span class="logo" title="${name}"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">${logoPath(kind)}</svg></span>`
-    : `<span class="logo letter" title="${name}" aria-hidden="true">${esc([...agentName(kind)][0])}</span>`
+  const key = agentKey(kind)
+  const known = Object.hasOwn(LOGOS, key ?? '')
+  const hue = known ? TINTS[key] : hueOf(kind)
+  const tint = hue === undefined ? '' : ` style="--h:${hue}"`
+  return known
+    ? `<span class="logo${tint && ' tint'}" title="${name}"${tint}>${mark(key, 14)}</span>`
+    : `<span class="logo tint letter" title="${name}"${tint} aria-hidden="true">${esc([...agentName(kind)][0])}</span>`
 }
-const icon = (tool) =>
-  LOGOS[agentKey(tool)]
-    ? `<span class="ic"><svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true">${logoPath(tool)}</svg></span>`
-    : `<span class="ic"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[tool] ?? ICONS.other}</svg></span>`
+
+function icon(tool) {
+  const key = Object.hasOwn(TOOL_LOGOS, tool) ? tool : agentKey(tool)
+  if (Object.hasOwn(TOOL_LOGOS, key ?? '') || Object.hasOwn(LOGOS, key ?? '')) return `<span class="ic own${TINTS[key] ? ' tint' : ''}"${TINTS[key] ? ` style="--h:${TINTS[key]}"` : ''}>${mark(key, 11)}</span>`
+  return `<span class="ic"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[tool] ?? ICONS.other}</svg></span>`
+}
 
 /** A polyline with rounded corners. */
 export function rounded(points, radius) {

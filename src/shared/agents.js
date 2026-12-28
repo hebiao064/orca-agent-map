@@ -15,7 +15,10 @@ const NAMES = {
   cline: 'Cline',
   kiro: 'Kiro',
   pi: 'Pi',
-  devin: 'Devin'
+  devin: 'Devin',
+  codebuddy: 'CodeBuddy',
+  qoder: 'Qoder',
+  mimo: 'MiMo Code'
 }
 
 /** "opencode2" and "claude-code" are the same makers as "opencode" and "claude". */
