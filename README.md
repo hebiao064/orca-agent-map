@@ -69,7 +69,7 @@ orca plugin test .
 
 Agent Map is released under the [MIT License](LICENSE).
 
-Agent logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (Copyright (c) 2023 LobeHub), and the Chrome and Python logos from [Devicon](https://github.com/devicons/devicon) (Copyright (c) 2015 konpa). Both are under the [MIT License](src/panel/logos.LICENSE.txt). Grok, Cursor, OpenCode, Goose, Pi and Cline only publish black-and-white logos, so their colors here are ours. The logos are trademarks of their owners.
+Agent logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (Copyright (c) 2023 LobeHub), and the Chrome and Python logos from [Devicon](https://github.com/devicons/devicon) (Copyright (c) 2015 konpa). Both are under the [MIT License](src/panel/logos.LICENSE.txt). Grok, Cursor, OpenCode, Goose, Pi and Cline only publish black-and-white logos, so they stay black or white. The logos are trademarks of their owners.
 
 ## 中文说明
 

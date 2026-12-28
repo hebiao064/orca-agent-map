@@ -2,7 +2,7 @@
 import { ended, isLate, textWidth } from './layout.js'
 import { agentKey, agentName } from '../shared/agents.js'
 import { feel } from '../shared/scale.js'
-import { LOGOS, TINTS, TOOL_LOGOS } from './logos.js'
+import { LOGOS, TOOL_LOGOS } from './logos.js'
 
 export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
@@ -20,30 +20,20 @@ const ICONS = {
 }
 const mark = (key, size) => `<svg width="${size}" height="${size}" aria-hidden="true"><use href="#logo-${key}"/></svg>`
 
-/** The colour of an agent without colours of its own: always the same one for the same name. */
-function hueOf(kind) {
-  const hues = Object.values(TINTS)
-  let sum = 0
-  for (const c of String(kind)) sum = (sum * 31 + c.codePointAt(0)) % 9973
-  return hues[sum % hues.length]
-}
-
 /** Which agent this is, before its name. One without a known logo gets its first letter. */
 function logo(kind) {
   if (!kind) return ''
   const name = esc(agentName(kind))
   const key = agentKey(kind)
   const known = Object.hasOwn(LOGOS, key ?? '')
-  const hue = known ? TINTS[key] : hueOf(kind)
-  const tint = hue === undefined ? '' : ` style="--h:${hue}"`
   return known
-    ? `<span class="logo${tint && ' tint'}" title="${name}"${tint}>${mark(key, 14)}</span>`
-    : `<span class="logo tint letter" title="${name}"${tint} aria-hidden="true">${esc([...agentName(kind)][0])}</span>`
+    ? `<span class="logo" title="${name}">${mark(key, 14)}</span>`
+    : `<span class="logo letter" title="${name}" aria-hidden="true">${esc([...agentName(kind)][0])}</span>`
 }
 
 function icon(tool) {
   const key = Object.hasOwn(TOOL_LOGOS, tool) ? tool : agentKey(tool)
-  if (Object.hasOwn(TOOL_LOGOS, key ?? '') || Object.hasOwn(LOGOS, key ?? '')) return `<span class="ic own${TINTS[key] ? ' tint' : ''}"${TINTS[key] ? ` style="--h:${TINTS[key]}"` : ''}>${mark(key, 11)}</span>`
+  if (Object.hasOwn(TOOL_LOGOS, key ?? '') || Object.hasOwn(LOGOS, key ?? '')) return `<span class="ic own">${mark(key, 11)}</span>`
   return `<span class="ic"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[tool] ?? ICONS.other}</svg></span>`
 }
 

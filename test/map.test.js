@@ -145,8 +145,8 @@ test('one job keeps one line when another agent takes it over', () => {
 
 test('says which agent each one is', () => {
   const { html } = draw(crowd('zh', NOW), 800, 'zh')
-  for (const name of ['Claude', 'Codex', 'Grok']) assert.match(html, new RegExp(`class="logo( tint)?" title="${name}"[^>]*><svg[^>]*><use href="#logo-${name.toLowerCase()}"`))
-  assert.match(html, /class="logo tint letter" title="My-own"[^>]*>M</)
+  for (const name of ['Claude', 'Codex', 'Grok']) assert.match(html, new RegExp(`class="logo" title="${name}"[^>]*><svg[^>]*><use href="#logo-${name.toLowerCase()}"`))
+  assert.match(html, /class="logo letter" title="My-own"[^>]*>M</)
   assert.match(html, /支付流程, Codex, 等你回复/)
   // An unknown or hostile id can only ever become text.
   assert.doesNotMatch(draw({ at: NOW, agents: [agent('a', { kind: '<img src=x>', since: NOW })] }, 280, 'en').html, /<img/)

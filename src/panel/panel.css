@@ -71,7 +71,6 @@ button { font: inherit; color: inherit; }
 .lb .n { display: flex; gap: 8px; align-items: baseline; height: 20px; white-space: nowrap; }
 .lb .n b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 650; }
 .logo { display: inline-grid; flex: none; width: 14px; height: 14px; place-items: center; }
-.tint, .use .ic.own.tint { color: light-dark(oklch(0.52 0.13 var(--h)), oklch(0.8 0.12 var(--h))); }
 .logo.letter { font-size: 12px; line-height: 14px; font-weight: 650; }
 .lb .n .logo, .lb.hub .logo { align-self: center; margin-right: -2px; }
 .card h2 .logo { height: 22px; }
@@ -93,7 +92,7 @@ button { font: inherit; color: inherit; }
 .ic { display: inline-grid; flex: none; width: 16px; height: 16px; place-items: center; border: 1px solid color-mix(in srgb, var(--ink) 24%, var(--land)); border-radius: 4px; }
 .use .ic { border-color: var(--ink); background: var(--ink); color: var(--land); }
 /* A logo keeps its own colours, so in use it gets a stronger frame instead of a filled one. */
-.use .ic.own { background: none; color: inherit; }
+.ic.own, .use .ic.own { background: none; color: var(--ink); }
 .lb.sub { display: flex; gap: 7px; align-items: center; height: 18px; white-space: nowrap; }
 .lb.sub b { min-width: 0; overflow: hidden; font-weight: 400; text-overflow: ellipsis; }
 .lb.sub em { flex: none; color: var(--dim); font-style: normal; }
