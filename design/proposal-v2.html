@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent 看板：界面提案</title>
+<style>
+:where(:root){color-scheme:light dark}
+:root{--bg:var(--background,light-dark(#fff,#0a0a0a));--fg:var(--foreground,light-dark(#0a0a0a,#f0f0f0));--mut:var(--muted-foreground,light-dark(#696969,#acacac));--hair:light-dark(#e2e2e2,#303030);--pan:light-dark(#f5f5f5,#141414);--card:light-dark(#fff,#1f1f1f);--line:light-dark(#c2c2c2,#5c5c5c);--track:light-dark(#e6e6e6,#383838);--wait:light-dark(#ea580c,#f97316);--wt:light-dark(#b93a09,#fdba74);--on:light-dark(#fff,#1c0a02);--fail:light-dark(#d02424,#f87171);--ft:light-dark(#b91c1c,#fca5a5)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px/20px var(--font-sans,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+main{padding:12px;max-width:1000px;margin:0 auto}
+h1,h2,h3,p,dl,dd,ol{margin:0;padding:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid light-dark(#525252,#c8c8c8);outline-offset:2px}
+.sw{display:flex;gap:6px;align-items:center;margin-bottom:12px;color:var(--mut)}
+.b{min-height:30px;padding:0 11px;border:1px solid var(--hair);border-radius:8px;background:none;cursor:pointer;color:var(--fg);font-size:13px}
+.b:hover{border-color:var(--line)}.b[aria-pressed=true]{border-color:var(--fg)}
+.board{container-type:inline-size;background:var(--pan);border:1px solid var(--hair);border-radius:12px;padding:16px;color:light-dark(#0a0a0a,#f0f0f0);--mut:light-dark(#646464,#acacac)}
+.top{display:flex;flex-wrap:wrap;gap:2px 20px;align-items:baseline;justify-content:space-between}
+.top h1{font-size:18px;line-height:26px;font-weight:650}
+.top p{color:var(--mut)}.top b{color:light-dark(#0a0a0a,#f0f0f0);font-weight:600}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 16px}
+.cols{display:grid;gap:20px}
+@container (min-width:620px){.cols{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
+.col h2{font-size:13px;font-weight:600;display:flex;gap:6px;margin-bottom:8px}.col h2 span{color:var(--mut);font-weight:400}
+.c{background:var(--card);border:1px solid var(--hair);border-radius:10px;padding:11px 12px;cursor:pointer;margin-bottom:8px}
+.c:hover{border-color:var(--line)}
+.c.w{border-color:var(--wait)}
+.r1{display:flex;gap:8px;align-items:flex-start}.r1 svg{flex:none;margin-top:2px}
+.nm{font-weight:600;font-size:14px;flex:1;min-width:0}
+.by{color:var(--mut);font-size:12px;line-height:20px;flex:none}
+.say{margin-top:4px;color:var(--mut)}
+.w .say{color:var(--wt)}.f .say{color:var(--ft)}
+.eta{margin-top:10px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;align-items:baseline}
+.eta b,.eta span{white-space:nowrap}.eta b{font-size:15px;font-weight:650}.eta span{font-size:12px;color:var(--mut);text-align:right}
+.eta .late{color:var(--wt)}
+.bar{height:4px;border-radius:4px;background:var(--track);margin-top:5px;position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:light-dark(#0a0a0a,#f0f0f0);border-radius:4px}
+.bar.late i{background:var(--wait)}
+.tools{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.t{display:inline-flex;gap:4px;align-items:center;font-size:12px;line-height:18px;border:1px solid var(--hair);border-radius:6px;padding:1px 6px;color:var(--mut)}
+.t.now{background:light-dark(#171717,#ececec);border-color:transparent;color:light-dark(#fff,#0a0a0a)}
+.subs{margin-top:10px;border-top:1px solid var(--hair);padding-top:4px}
+.subs>p{font-size:12px;color:var(--mut);margin-top:4px}
+.s{position:relative;padding:6px 0 0 20px}
+.s::before{content:"";position:absolute;left:5px;top:0;height:16px;width:9px;border:solid var(--line);border-width:0 0 1.25px 1.25px;border-bottom-left-radius:6px}
+.s:not(:last-child)::after{content:"";position:absolute;left:5px;top:0;bottom:0;border-left:1.25px solid var(--line)}
+.s div{display:flex;gap:8px;justify-content:space-between}.s div span:last-child{flex:none;font-weight:600;font-size:12px}
+.s .no{color:var(--mut);font-weight:400!important}
+.s .u{display:inline-flex;gap:4px;align-items:center;color:var(--mut);font-size:12px;margin-left:auto;white-space:nowrap}.s div span:last-child{min-width:46px;text-align:right}
+.more{margin-top:10px;border-top:1px solid var(--hair);padding-top:8px;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px}
+.more dt{color:var(--mut)}.go{margin-top:8px;font-size:12px;min-height:28px}
+.ok .nm{font-weight:500}.key{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;color:var(--mut);font-size:12px;align-items:center}
+.spin{transform-origin:8px 8px;animation:sp 1.8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.note{margin-top:24px;font-size:14px;line-height:23px;display:grid;gap:18px}
+.note h3{font-size:15px;font-weight:650;margin-bottom:2px}.note p{color:var(--mut)}.note p b{color:var(--fg);font-weight:600}
+@media (max-width:640px){.b{min-height:38px}}
+</style></head><body><main>
+<div class="sw"><span>看看</span><button class="b" data-v="wide" aria-pressed="true">拖宽时</button><button class="b" data-v="slim" aria-pressed="false">侧栏 280px</button></div>
+<div class="board" id="bd"></div>
+<div class="note">
+<div><h3>时间和工具从哪来</h3><p><b>已经干了多久、正在用什么工具</b>：Orca 里有，是实时的。</p><p><b>大概还要多久、打算用什么工具</b>：Orca 里没有，要让每个 agent 开工时自己报一句。我试过，agent 写的备注能读出来。没报的就写「没报」，不替它编。</p><p>agent 估时间常常不准，所以估的和实际的放在一起，超时会变橙色。</p></div>
+<div><h3>要你定一件事</h3><p><b>要不要规定：每个 agent 开工先报「大概多久、用什么工具」？</b></p><p>建议要。不报，看板上这两栏大多会是空的。</p></div>
+</div></main>
+<script>
+(()=>{
+const I={Chrome:'<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.3"/><path d="M8 5.7h5.5M6 9.2L3.2 4.5M10 9.2L7.3 14"/>','上网搜索':'<circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4L14 14"/>',Python:'<path d="M5.5 4L2 8l3.5 4M10.5 4L14 8l-3.5 4"/>','改文件':'<path d="M3 13l.6-2.8L10.8 3l2.2 2.2-7.2 7.2z"/>','终端':'<path d="M3 5l3 3-3 3M8 12h5"/>','看图片':'<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M3 11l3-3 2.5 2.5L10.5 8.5 13 11"/>'};
+const D=[
+{id:'a',n:'登录页',s:'wait',by:1,say:'验证码走短信还是邮箱？短信要另外付费。',used:42,wait:12,left:20,tools:['改文件','Chrome'],task:'接入手机号登录',k:'Claude'},
+{id:'b',n:'数据迁移',s:'fail',by:1,say:'备份空间不够，搬到一半停了。原数据没有动。',used:32,est:60,tools:['Python','终端'],task:'把旧账本搬到新格式',k:'Claude'},
+{id:'c',n:'首页改版',s:'busy',by:1,say:'卡片间距改好了，正在调手机版',used:31,est:100,now:'改文件',tools:['改文件','Chrome','看图片'],task:'重做首页布局',k:'Claude',subs:[['对比配色',5,'看图片'],['检查手机排版',10,'Chrome'],['找旧设计稿',0,'终端']]},
+{id:'d',n:'导出账单',s:'busy',by:1,say:'PDF 能导出了，还差表格格式',used:20,est:15,now:'Python',tools:['Python','改文件'],task:'导出 PDF 和表格',k:'Codex'},
+{id:'e',n:'比较机票',s:'busy',by:0,say:'查完 3 家，还剩 2 家',used:14,est:25,now:'上网搜索',tools:['上网搜索','Chrome'],task:'找最便宜的出发日',k:'Claude'},
+{id:'f',n:'汇率接口',s:'done',by:1,say:'接好了，支持 12 种货币。',used:49,est:40,tools:['上网搜索','Python'],task:'接入每日汇率',k:'Claude'},
+{id:'g',n:'整理读书笔记',s:'done',by:0,say:'52 篇都归好类了。',used:22,est:30,tools:['改文件'],task:'给笔记分类',k:'Codex'}];
+const T=m=>m<60?m+' 分':Math.floor(m/60)+' 小时'+(m%60?' '+m%60+' 分':'');
+const R=m=>m>30?Math.round(m/5)*5:m;
+const ic=t=>`<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[t]}</svg>`;
+const chip=(t,now)=>`<span class="t${now?' now':''}">${ic(t)}${now?'正在用 ':''}${t}</span>`;
+const G={wait:'<circle cx="8" cy="8" r="7.25" fill="var(--wait)"/><path d="M6 6.4a2 2 0 1 1 2.9 1.8c-.6.3-.9.7-.9 1.3" fill="none" stroke="var(--on)" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.7" r=".95" fill="var(--on)"/>',busy:'<circle cx="8" cy="8" r="6.25" fill="none" stroke="var(--line)" stroke-width="1.5"/><path class="spin" d="M8 1.75A6.25 6.25 0 0 1 14.25 8" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>',done:'<circle cx="8" cy="8" r="6.25" fill="none" stroke="var(--line)" stroke-width="1.25"/><path d="M5.2 8.3l2 2 3.7-4.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',fail:'<rect x="1.75" y="1.75" width="12.5" height="12.5" rx="3" fill="none" stroke="var(--fail)" stroke-width="1.5"/><path d="M5.7 5.7l4.6 4.6M10.3 5.7l-4.6 4.6" stroke="var(--fail)" stroke-width="1.6" stroke-linecap="round"/>'};
+const g=s=>`<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">${G[s]}</svg>`;
+let who='all',open=null;
+function eta(a){
+ if(a.s=='wait')return `<div class="eta"><b>等了你 ${T(a.wait)}</b><span>你回答后约 ${T(a.left)}</span></div>`;
+ if(a.s=='fail')return `<div class="eta"><b>停了</b><span>干了 ${T(a.used)}，估的 ${T(a.est)}</span></div>`;
+ if(a.s=='done')return `<div class="eta"><span style="text-align:left">用了 ${T(a.used)}，估的 ${T(a.est)}</span></div>`;
+ const l=R(a.est-a.used);return `<div class="eta"><b class="${l<0?'late':''}">${l<0?'超了 '+T(-l):'还要约 '+T(l)}</b><span>已干 ${T(a.used)}，估 ${T(a.est)}</span></div><div class="bar${l<0?' late':''}" aria-hidden="true"><i style="width:${Math.min(100,a.used/a.est*100)}%"></i></div>`}
+function card(a){const o=open==a.id;return `<div class="c ${({wait:'w',fail:'f',done:'ok'})[a.s]||''}" role="button" tabindex="0" aria-expanded="${o}" data-id="${a.id}"><div class="r1">${g(a.s)}<span class="nm">${a.n}</span><span class="by">${a.by?'总管派的':'你开的'}</span></div>${a.s=='done'&&!o?'':`<p class="say">${a.say}</p>`}${eta(a)}${a.s=='done'&&!o?'':`<div class="tools">${a.tools.map(t=>chip(t,t==a.now)).join('')}</div>`}${a.subs?`<div class="subs"><p>它又开了 ${a.subs.length} 个 subagent</p>${a.subs.map(s=>`<div class="s"><div><span>${s[0]}</span><span class="u">${ic(s[2])}${s[2]}</span>${s[1]?`<span>约 ${T(s[1])}</span>`:'<span class="no">没报</span>'}</div></div>`).join('')}</div>`:''}${o?`<dl class="more"><dt>任务</dt><dd>${a.task}</dd><dt>类型</dt><dd>${a.k}</dd></dl><button class="b go">过去看看</button>`:''}</div>`}
+function draw(){const L=D.filter(a=>who=='all'||a.by==(who=='boss')),n=s=>L.filter(a=>a.s==s).length,busy=L.filter(a=>a.s=='busy'),mx=R(Math.max(0,...busy.map(a=>a.est-a.used))),lt=busy.filter(a=>a.est<a.used).length;
+ const f=document.activeElement&&document.activeElement.dataset.id;
+ const col=(t,l)=>`<section class="col"><h2>${t}<span>${l.length}</span></h2>${l.map(card).join('')||'<p class="say">没有</p>'}</section>`;
+ document.getElementById('bd').innerHTML=`<div class="top"><h1>${n('wait')?n('wait')+' 个在等你，':''}${busy.length} 个在干活</h1><p>${mx?`最晚的还要约 <b>${T(mx)}</b>`:''}${lt?`，${lt} 个超时`:''}</p></div><div class="tabs">${[['all','全部'],['boss','总管派的'],['me','你自己开的']].map(([k,t])=>`<button class="b" data-w="${k}" aria-pressed="${who==k}">${t} ${D.filter(a=>k=='all'||a.by==(k=='boss')).length}</button>`).join('')}</div><div class="cols">${col('要你处理',L.filter(a=>a.s=='wait'||a.s=='fail'))}${col('在干活',busy)}${col('干完了',L.filter(a=>a.s=='done'))}</div>`;
+ if(f){const e=document.querySelector(`[data-id="${f}"]`);e&&e.focus({preventScroll:true})}}
+const bd=document.getElementById('bd');
+bd.onclick=e=>{const w=e.target.closest('[data-w]');if(w){who=w.dataset.w;return draw()}if(e.target.closest('.go')){e.target.closest('.go').textContent='示例，不会真的跳';return}const c=e.target.closest('.c');if(c){open=open==c.dataset.id?null:c.dataset.id;c.focus({preventScroll:true});draw()}};
+bd.onkeydown=e=>{if((e.key=='Enter'||e.key==' ')&&e.target.classList.contains('c')){e.preventDefault();e.target.click()}};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x==b));bd.style.width=b.dataset.v=='slim'?'280px':''});
+draw();
+})();
+</script></body></html>

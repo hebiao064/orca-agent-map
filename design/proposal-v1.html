@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orca 关系图：界面提案</title>
+<style>
+:where(:root){color-scheme:light dark}
+:root{
+  --pg-bg:var(--background,light-dark(#fff,#0a0a0a));
+  --pg-fg:var(--foreground,light-dark(#0a0a0a,#f0f0f0));
+  --pg-mut:var(--muted-foreground,light-dark(#696969,#acacac));
+  --pg-hair:var(--border,light-dark(#e5e5e5,#2a2a2a));
+  --p-bg:light-dark(#fafafa,#171717);
+  --p-fg:light-dark(#0a0a0a,#f0f0f0);
+  --p-mut:light-dark(#696969,#acacac);
+  --p-line:light-dark(#c2c2c2,#585858);
+  --p-hair:light-dark(#e5e5e5,#2c2c2c);
+  --p-hover:light-dark(#f0f0f0,#262626);
+  --wait:light-dark(#ea580c,#f97316);
+  --wait-t:light-dark(#b93a09,#fdba74);
+  --wait-on:light-dark(#fff,#1c0a02);
+  --fail:light-dark(#d02424,#f87171);
+  --fail-t:light-dark(#b91c1c,#fca5a5);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--pg-bg);color:var(--pg-fg);font:14px/1.65 var(--font-sans,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);-webkit-text-size-adjust:100%;overflow-wrap:anywhere}
+main{max-width:860px;margin:0 auto;padding:20px 16px 40px}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}
+h1{font-size:22px;line-height:1.35;font-weight:650;text-wrap:balance}
+.lead{margin-top:8px;font-size:15px;color:var(--pg-mut);text-wrap:pretty}
+h2{font-size:18px;font-weight:650;margin-top:56px;padding-top:20px;border-top:1px solid var(--pg-hair)}
+h3{font-size:15px;font-weight:600;margin-top:36px}
+.hint{color:var(--pg-mut);margin-top:4px}
+button{font:inherit;color:inherit}
+.t-light{color-scheme:light}.t-dark{color-scheme:dark}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* 方案排版 */
+.scheme{display:grid;grid-template-columns:280px minmax(0,1fr);gap:32px;margin-top:28px;align-items:start}
+.scheme+.scheme{margin-top:48px}
+.scheme .name{font-size:17px;font-weight:650;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pick{font-size:12px;font-weight:500;border:1px solid currentColor;border-radius:99px;padding:0 8px;line-height:20px}
+.say{margin-top:10px;display:grid;grid-template-columns:auto 1fr;gap:6px 12px}
+.say dt{color:var(--pg-mut)}
+.ctl{margin-top:20px;padding-top:14px;border-top:1px solid var(--pg-hair)}
+.ctl p{color:var(--pg-mut);font-size:13px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.btn{min-height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--pg-hair);background:transparent;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--p-hover)}
+.btn[aria-pressed=true]{border-color:var(--pg-fg)}
+.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid light-dark(#525252,#c8c8c8);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,280px);gap:28px 32px;margin-top:16px;align-items:start}
+.grid figcaption,.cap{font-size:13px;color:var(--pg-mut);margin-bottom:8px}
+.grid figcaption b{color:var(--pg-fg);font-weight:600}
+.cols{columns:280px 2;column-gap:32px;margin-top:16px;max-width:592px}
+.cols figure{break-inside:avoid;margin-bottom:28px;width:280px;max-width:100%}
+.cols figcaption{font-size:13px;color:var(--pg-mut);margin-bottom:8px}
+.cols figcaption b{color:var(--pg-fg);font-weight:600}
+
+/* 面板 */
+.panel{position:relative;width:280px;max-width:100%;background:var(--p-bg);color:var(--p-fg);border:1px solid var(--p-hair);border-radius:10px;overflow:hidden;font-size:13px;line-height:20px;text-align:left}
+.strip{height:36px;display:flex;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid var(--p-hair);color:var(--p-mut)}
+.strip i{width:26px;height:26px;display:grid;place-items:center;border-radius:6px}
+.strip i svg{width:15px;height:15px}
+.strip i.on{background:var(--p-hover);color:var(--p-fg)}
+.head{padding:12px 12px 8px}
+.head .h1{display:block;font-size:15px;line-height:22px;font-weight:600;background:none;border:0;padding:0;text-align:left;border-radius:4px}
+button.h1{cursor:pointer}
+.head .h2{display:flex;flex-wrap:wrap;gap:2px 10px;color:var(--p-mut);font-size:12px;line-height:18px;margin-top:2px}
+.head .h2 span{display:inline-flex;align-items:center;gap:4px}
+.gl{display:block;flex:none;overflow:visible}
+.spin{transform-origin:8px 8px;animation:spin 1.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.still{display:none}
+
+/* A 枝干 */
+.tree{position:relative;padding:0 4px 10px}
+.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.lines path{fill:none;stroke:var(--p-line);stroke-width:1.25}
+.lines path.w{stroke:var(--wait);stroke-width:1.5}
+.it{position:relative;border-radius:8px;outline-offset:-2px}
+.row{display:flex;gap:8px;padding:5px 8px;border-radius:8px;cursor:pointer}
+.row:hover{background:var(--p-hover)}
+.it[aria-selected=true]>.row{background:var(--p-hover)}
+.row .gl{margin-top:2px}
+.bd{min-width:0;flex:1}
+.l1{display:flex;gap:8px;align-items:baseline}
+.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.tm{flex:none;font-size:12px;color:var(--p-mut);font-variant-numeric:tabular-nums}
+.tg{flex:none;align-self:center;width:24px;height:20px;margin:0 -5px 0 0;padding:0;display:grid;place-items:center;border:0;background:none;border-radius:5px;color:var(--p-mut);cursor:pointer}
+.tg:hover{color:var(--p-fg)}
+.l2{display:block;font-size:12px;line-height:18px;color:var(--p-mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wrap2{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.st-wait>.row .l2{color:var(--wait-t)}
+.st-fail>.row .l2{color:var(--fail-t)}
+.st-done>.row .nm{font-weight:400;color:var(--p-mut)}
+.lv3 .row{padding-top:2px;padding-bottom:2px}
+.lv3 .nm{font-weight:400;font-size:12px}
+.lv3 .gl{margin-top:4px}
+.fold .nm{font-weight:400;color:var(--p-mut)}
+.chev{width:16px;height:16px;flex:none;margin-top:2px;color:var(--p-mut);transition:transform .16s}
+[aria-expanded=true]>.row .chev{transform:rotate(90deg)}
+.cap2{font-size:12px;color:var(--p-mut);padding:12px 8px 4px}
+.det{padding:2px 10px 10px 32px;font-size:12px;line-height:18px;cursor:default}
+.det p{font-size:13px;line-height:20px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-top:8px}
+.kv dt{color:var(--p-mut)}
+.go{margin-top:10px;min-height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--p-line);background:transparent;font-size:12px;cursor:pointer}
+.go:hover{background:var(--p-hover)}
+.said{color:var(--p-mut);margin-left:8px}
+.flash>.row{animation:flash 1.1s ease-out 1}
+@keyframes flash{0%{background:color-mix(in srgb,var(--wait) 26%,transparent)}100%{background:transparent}}
+.draw{stroke-dasharray:12;animation:draw .32s ease-out 1}
+@keyframes draw{from{stroke-dashoffset:12}to{stroke-dashoffset:0}}
+.panel[data-size=l] .cut{display:grid;grid-template-columns:280px minmax(0,1fr)}
+.panel[data-size=l] .side{border-left:1px solid var(--p-hair);padding:12px 18px 18px}
+.side .det{padding:6px 0 0;font-size:13px;line-height:20px}
+.side .det p{font-size:14px;line-height:22px}
+.side h4{margin:0;font-size:15px;line-height:22px;font-weight:600;display:flex;gap:8px;align-items:center}
+.panel[data-size=s] .tm{display:none}
+.panel[data-size=s] .st-busy>.row .l2,.panel[data-size=s] .st-idle>.row .l2{display:none}
+.empty{padding:34px 24px 44px;text-align:center;color:var(--p-mut)}
+.empty svg{display:block;margin:0 auto 14px}
+.empty b{display:block;color:var(--p-fg);font-size:15px;font-weight:600}
+.stale .nm{color:var(--p-mut)}
+.link{background:none;border:0;padding:0;font-size:12px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;color:var(--p-fg)}
+
+/* B 与 C */
+.cv{display:block;width:100%;height:auto}
+.cv text{font-size:12px;fill:var(--p-fg)}
+.cv text.m{fill:var(--p-mut)}
+.nd{cursor:pointer;outline:none}
+.nd .sel{fill:none;stroke:none}
+.nd[aria-pressed=true] .sel{stroke:var(--p-fg);stroke-width:1.5}
+.nd:focus-visible .sel{stroke:light-dark(#525252,#c8c8c8);stroke-width:2.5}
+.nd:hover text{text-decoration:underline;text-underline-offset:3px}
+.card{border-top:1px solid var(--p-hair);padding:12px;min-height:148px}
+.card .t{display:flex;gap:8px;align-items:center;font-weight:600}
+.card .t .tm{margin-left:auto;font-weight:400}
+.card .det{padding:4px 0 0}
+.lane{fill:none;stroke:var(--p-line);stroke-width:1.25}
+.lane.w{stroke:var(--wait);stroke-width:1.5}
+
+.drag{margin-top:14px;overflow-x:auto;padding:2px 2px 10px}
+.rng{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.rng input{flex:1 1 160px;max-width:320px;accent-color:var(--pg-fg);min-height:28px}
+.two{display:grid;grid-template-columns:280px minmax(0,1fr);gap:32px;margin-top:16px;align-items:start}
+.pts{list-style:none;display:grid;gap:12px}
+.pts b{display:block;font-weight:600}
+.pts span{color:var(--pg-mut)}
+.pts li.ic{display:grid;grid-template-columns:20px 1fr;gap:10px}
+.pts li.ic .gl{margin-top:3px}
+.chk{display:inline-flex;gap:8px;align-items:center;margin-top:14px;font-size:13px;min-height:32px;cursor:pointer}
+kbd{font:12px/18px var(--font-mono,ui-monospace,Menlo,monospace);border:1px solid var(--pg-hair);border-radius:5px;padding:0 6px;display:inline-block}
+.keys{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px}
+.tbl{margin-top:16px;display:grid;gap:0}
+.tbl>div{display:grid;grid-template-columns:11em minmax(0,1fr);gap:4px 20px;padding:12px 0;border-bottom:1px solid var(--pg-hair)}
+.tbl dt{font-weight:600}
+.tbl dd{color:var(--pg-mut)}
+.after{margin-top:14px;color:var(--pg-mut)}
+.ask{list-style:none;counter-reset:q;margin-top:18px;display:grid;gap:22px}
+.ask li{counter-increment:q;display:grid;grid-template-columns:24px 1fr;gap:10px}
+.ask li::before{content:counter(q);font-weight:650;font-size:15px}
+.ask b{font-size:15px;font-weight:600;display:block}
+.ask .rec{margin-top:2px}
+.ask .why{color:var(--pg-mut)}
+details{margin-top:18px}
+summary{cursor:pointer;color:var(--pg-mut);min-height:28px}
+details ul{padding-left:1.2em;margin-top:6px;color:var(--pg-mut)}
+details li+li{margin-top:6px}
+
+@media (max-width:640px){
+  .scheme,.two{grid-template-columns:minmax(0,1fr);gap:18px}
+  .tbl>div{grid-template-columns:1fr}
+  h2{margin-top:44px}
+  .btn,.go,.chk{min-height:40px}
+  .panel,.cols figure{margin-left:auto;margin-right:auto}
+  .cols,.grid{max-width:none;justify-content:center}
+  .cols figure{margin-bottom:28px}
+}
+.calm .spin,.calm .flash>.row,.calm .draw{animation:none}
+.calm .chev{transition:none}
+.calm .still{display:inline}
+@media (prefers-reduced-motion:reduce){
+  .spin,.flash>.row,.draw{animation:none}
+  .chev{transition:none}
+  .still{display:inline}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>推荐方案 A「枝干」</h1>
+<p class="lead">右侧栏默认只有 280px 宽。只有它不用点开，就能同时看清谁派的、谁在等你、各自走到哪一步。</p>
+
+<h2 style="margin-top:36px">三个方案</h2>
+<p class="hint">都按 280px 实际宽度画，可以点。选中一个 agent，再换它的状态试试。</p>
+
+<section class="scheme">
+  <div class="panel" id="A"></div>
+  <div>
+    <p class="name">A 枝干 <span class="pick">推荐</span></p>
+    <dl class="say"><dt>适合</dt><dd>随时瞟一眼，知道每个 agent 走到哪。</dd><dt>缺点</dt><dd>看不出谁花的时间最长；agent 很多时要往下滚。</dd></dl>
+    <div class="ctl" data-for="A"></div>
+  </div>
+</section>
+<section class="scheme">
+  <div class="panel" id="B"></div>
+  <div>
+    <p class="name">B 星环</p>
+    <dl class="say"><dt>适合</dt><dd>团队不大，想一眼看到全貌。</dd><dt>缺点</dt><dd>不点开就看不到进展；总管手下超过 8 个，名字就会挤在一起。</dd></dl>
+    <div class="ctl" data-for="B"></div>
+  </div>
+</section>
+<section class="scheme">
+  <div class="panel" id="C"></div>
+  <div>
+    <p class="name">C 时间轴</p>
+    <dl class="say"><dt>适合</dt><dd>想找出谁卡住了、谁拖得最久。</dd><dt>缺点</dt><dd>进展要点开看；你自己开的 agent 查不到什么时候开始的，要等装上插件才有记录。</dd></dl>
+    <div class="ctl" data-for="C"></div>
+  </div>
+</section>
+
+<h2>把 A 画细</h2>
+<p class="hint">颜色只留给需要你管的事：橙色是在等你，红色是失败。其余都是黑白灰。</p>
+
+<h3>不同情况</h3>
+<div class="cols" id="cases"></div>
+
+<h3>浅色和深色</h3>
+<p class="hint">跟着 Orca 当前的主题走，不用单独设置。</p>
+<div class="grid">
+  <figure class="t-light"><div class="panel" id="lt"></div></figure>
+  <figure class="t-dark"><div class="panel" id="dk"></div></figure>
+</div>
+
+<h3>变窄和拖宽</h3>
+<p class="hint">最窄 220px，只留名字和需要你管的那句话。拖到 480px 以上，详情移到右边，树不动。</p>
+<div class="rng"><label for="w">宽度</label><input id="w" type="range" min="220" max="640" step="10" value="280"><output id="wo" for="w">280px</output>
+  <span class="seg" style="margin:0"><button class="btn" data-w="220">220</button><button class="btn" data-w="280">280</button><button class="btn" data-w="600">600</button></span></div>
+<div class="drag"><div class="panel" id="wd" style="max-width:none"></div></div>
+
+<h3>点一下节点</h3>
+<div class="two">
+  <div class="panel" id="dt"></div>
+  <ul class="pts">
+    <li><b>就地展开，不弹窗</b><span>再点一下收起。一次只开一个，上下关系一直看得见。</span></li>
+    <li><b>能看到</b><span>它最后说的话、接的是什么任务、正在做什么、用的哪种 agent。</span></li>
+    <li><b>能做的只有一件</b><span>过去看看。终端里的 agent 直接跳到那个终端；聊天里的先跳到它所在的工作区。</span></li>
+    <li><b>没有停止、重试、回复</b><span>这一版只看不改。</span></li>
+  </ul>
+</div>
+
+<h3>状态变化时</h3>
+<div class="two">
+  <div class="panel" id="mo"></div>
+  <div>
+    <ul class="pts" id="mpts"></ul>
+    <div class="seg" style="margin-top:16px"><button class="btn" data-play="wait">变成等你</button><button class="btn" data-play="done">做完</button><button class="btn" data-play="fail">失败</button><button class="btn" data-play="busy">还原</button></div>
+    <label class="chk"><input type="checkbox" id="calm">减少动态效果</label>
+    <p class="hint" style="font-size:13px">系统里开了这个选项时自动生效：不转、不闪、不滑动，直接换成新状态。</p>
+  </div>
+</div>
+
+<h3>不靠颜色，也不靠鼠标</h3>
+<p class="hint">每种状态的形状都不同，字最小 12px。点进上面任意一棵树，可以用键盘走。</p>
+<div class="keys" id="legend"></div>
+<div class="keys"><span><kbd>↑</kbd> <kbd>↓</kbd> 上下移动</span><span><kbd>→</kbd> <kbd>←</kbd> 展开、收起下级</span><span><kbd>Enter</kbd> 看详情</span><span><kbd>Home</kbd> <kbd>End</kbd> 到头、到尾</span></div>
+
+<h2>想要，但拿不到</h2>
+<dl class="tbl">
+  <div><dt>做到百分之几</dt><dd>Orca 没有这个数。改用 agent 自己写的进展备注；没写就用它最后说的那句话。</dd></div>
+  <div><dt>已经结束的 subagent</dt><dd>我开了一个试过：运行时看得到名字和正在做的事，一结束就从数据里消失。所以图上只画正在跑的。</dd></div>
+  <div><dt>直接跳到某个聊天</dt><dd>Orca 给插件的跳转只认终端，不认聊天。</dd></div>
+  <div><dt>「等你」时的完整问题</dt><dd>能知道它在等你，但问题和选项的全文不在插件能读的数据里。图里橙色那句用的是它最后说的话，不一定正好是问题本身。</dd></div>
+</dl>
+<p class="after">其余画出来的都查到了出处：谁派的、状态、任务名、最后说的话、正在用的工具、持续时间。做完的 agent 也能从派活记录里找回是谁派的。只有「等你」和「失败」是照 Orca 的代码和文档画的，我查的时候没碰到真实例子，写插件时要先验证。</p>
+<details><summary>前人做过的，我学了什么</summary>
+<ul>
+<li>Orca 自己的 Agent Map 是一块可以缩放的大画布，后来因为打不开、太复杂被整个删掉，一次删了七千多行。所以 A 不做缩放和拖动，就是一列能滚动的树。</li>
+<li>要求恢复它的人说，看板只按状态分列，看不出谁派了谁。所以连线是主角。</li>
+<li>还没合并的 Fleet 方案会把没人忙的团队收成一行，收起后仍然标出有人在等你。这一点值得学。</li>
+<li>另外两个提案加了时间回放、工具标签、拖拽搭团队。对「现在走到哪了」没有帮助，不做。</li>
+</ul></details>
+
+<h2>要申请的权限</h2>
+<p class="hint">这一版只看不改，不控制任何 agent。</p>
+<dl class="tbl">
+  <div><dt>在后台运行程序</dt><dd>Orca 没有把「谁派了谁」直接给插件，要在后台跑几条只读的 orca 命令去查。这是最高一档的权限：和你自己装的程序一样，它有能力读你电脑上的文件。代码都在你自己的文件夹里，可以先看再装。</dd></div>
+  <div><dt>看 agent 的状态</dt><dd>状态一变就更新，不用反复刷新。</dd></div>
+  <div><dt>看工作区的名字</dt><dd>告诉你这个 agent 在哪个工作区。</dd></div>
+  <div><dt>存自己的小记录</dt><dd>记住谁派了谁，还有你收起了哪些。</dd></div>
+  <div><dt>切换工作区和终端</dt><dd>只用来「过去看看」。你同意下面第 2 件事才申请。</dd></div>
+</dl>
+<p class="after">不申请：往终端里打字、读终端内容、启动 agent、发通知。</p>
+
+<h2>要你定的三件事</h2>
+<ol class="ask">
+  <li><div><b>用哪个方案？</b><p class="rec">建议 A。</p><p class="why">以后想看谁拖得久，可以再把 C 加成第二个视图。</p></div></li>
+  <li><div><b>点节点以后，要不要能跳过去？</b><p class="rec">建议要。</p><p class="why">代价是多一项权限。Orca 给它的范围比较宽，还包括给工作区改名、打开文件，插件只会用来跳转。</p></div></li>
+  <li><div><b>做完的 agent 留多久？</b><p class="rec">建议留到你关掉那个对话。</p><p class="why">做完的排在最后。还有别的没完时，超过 3 个就收成一行「做完 6 个」，不占地方。</p></div></li>
+</ol>
+</main>
+<div class="sr" aria-live="polite" id="live"></div>
+
+<script>
+(()=>{
+const W={wait:'等你',busy:'在忙',done:'做完',fail:'失败',idle:'空闲',lost:'不确定'};
+const RANK={wait:0,fail:1,busy:2,idle:2,lost:2,done:3};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const calm=()=>document.body.classList.contains('calm')||matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* 状态图形：每种形状都不同 */
+function mark(s,fresh){
+  switch(s){
+  case 'wait':return '<circle cx="8" cy="8" r="7.25" fill="var(--wait)"/><path d="M6 6.4a2 2 0 1 1 2.9 1.8c-.6.3-.9.7-.9 1.3" fill="none" stroke="var(--wait-on)" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.7" r=".95" fill="var(--wait-on)"/>';
+  case 'busy':return `<circle cx="8" cy="8" r="6.25" fill="var(--p-bg)" stroke="var(--p-line)" stroke-width="1.5"/><path class="spin" style="animation-delay:-${Math.round(performance.now()%1800)}ms" d="M8 1.75A6.25 6.25 0 0 1 14.25 8" fill="none" stroke="var(--p-fg)" stroke-width="1.75" stroke-linecap="round"/><circle class="still" cx="8" cy="8" r="2" fill="var(--p-fg)"/>`;
+  case 'done':return `<circle cx="8" cy="8" r="6.25" fill="var(--p-bg)" stroke="var(--p-line)" stroke-width="1.25"/><path class="${fresh?'draw':''}" d="M5.2 8.3l2 2 3.7-4.3" fill="none" stroke="var(--p-fg)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  case 'fail':return '<rect x="1.75" y="1.75" width="12.5" height="12.5" rx="3" fill="var(--p-bg)" stroke="var(--fail)" stroke-width="1.5"/><path d="M5.7 5.7l4.6 4.6M10.3 5.7l-4.6 4.6" stroke="var(--fail)" stroke-width="1.6" stroke-linecap="round"/>';
+  case 'lost':return '<circle cx="8" cy="8" r="6.25" fill="var(--p-bg)" stroke="var(--p-mut)" stroke-width="1.5" stroke-dasharray="2.4 2.5"/>';
+  default:return '<circle cx="8" cy="8" r="6.25" fill="var(--p-bg)" stroke="var(--p-mut)" stroke-width="1.5"/>';
+  }
+}
+const glyph=(s,z=16,fresh)=>`<svg class="gl" width="${z}" height="${z}" viewBox="0 0 16 16" aria-hidden="true">${mark(s,fresh)}</svg>`;
+const strip=()=>`<div class="strip" aria-hidden="true">${[
+ 'M3 4.5h4l1.2 1.5H13v6.5H3z','M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM10.3 10.3L14 14','M5 3v7M5 13a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM11 6a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM11 6c0 3-6 2-6 4',
+ 'M4 2.5v9.5M4 6.5h5M4 12h5M11 8a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM11 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z'
+ ].map((d,i)=>`<i class="${i==3?'on':''}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></i>`).join('')}</div>`;
+
+const ago=m=>m<1?'刚刚':m<60?m+' 分':Math.floor(m/60)+' 小时';
+const when=n=>{const a=ago(n.t);return (n.s=='done'||n.s=='fail')&&n.t>=1?a+'前':a};
+const GEN={wait:'有个问题要你定',busy:'继续往下做',done:'已经做完，结果在对话里',fail:'中途停了，原因在对话里'};
+
+/* 示例数据，全部虚构 */
+const ag=(id,name,s,t,text,x={})=>({id,name,s,t,text,task:x.task||name,tool:x.tool,kind:x.kind||'Claude',via:x.via||'chat',ws:x.ws||'记账 App',from:x.from,to:x.to||0,mid:x.mid,sub:x.sub||[]});
+const sub=(id,name,t,tool)=>({id,name,s:'busy',t,text:tool,task:name,tool,kind:'subagent',via:'sub',from:t,to:0,sub:[]});
+const base=()=>({teams:[{root:ag('m','总管','idle',2,'',{task:'记账 App 新版本',from:58}),kids:[
+  ag('a1','登录页','wait',12,'验证码走短信还是邮箱？短信要另外付费。',{task:'接入手机号登录',from:42,mid:12}),
+  ag('a2','首页改版','busy',31,'卡片间距改好了，正在调手机版',{task:'重做首页布局',tool:'改文件',from:31,sub:[sub('s1','对比配色',9,'看图片'),sub('s2','检查手机排版',6,'开浏览器'),sub('s3','找旧设计稿',4,'搜文件')]}),
+  ag('a3','导出账单','busy',20,'PDF 能导出了，还差表格格式',{task:'导出 PDF 和表格',tool:'跑测试',kind:'Codex',from:20}),
+  ag('a4','汇率接口','done',5,'接好了，支持 12 种货币，每天更新一次。',{task:'接入每日汇率',from:54,to:5}),
+  ag('a5','数据迁移','fail',18,'备份空间不够，搬到一半停了。原数据没有动。',{task:'把旧账本搬到新格式',from:50,to:18})]}],
+ solo:[ag('b1','整理读书笔记','busy',14,'归好类 40 篇，还剩 12 篇',{kind:'Codex',via:'term',ws:'笔记',tool:'改文件',from:14}),
+  ag('b2','比较机票','done',29,'周二出发最便宜，列了 3 个选择。',{via:'term',ws:'旅行',from:37,to:29})]});
+const many=()=>{const d=base();const k=d.teams[0].kids;k[1].sub=[];
+ k.push(ag('c1','价格页文案','wait',3,'年付写「省 20%」还是「送两个月」？'),ag('c2','搜索','busy',9,'在做拼音匹配'),ag('c3','多语言','busy',6,'日语翻到一半'),ag('c4','应用图标','busy',2,'出了 3 版草图'));
+ ['启动画面','隐私说明','崩溃日志','深色模式','单位换算'].forEach((n,i)=>k.push(ag('d'+i,n,'done',40+i*17,'做完了')));
+ d.teams.push({root:ag('m2','评审组长','idle',4,'',{task:'检查新版本'}),shut:true,kids:['看安全','看性能','看文案','看手机版'].map((n,i)=>ag('e'+i,n,'busy',4,'正在看'))});return d};
+const one=()=>({teams:[],solo:[ag('b1','整理读书笔记','busy',14,'归好类 40 篇，还剩 12 篇',{kind:'Codex',via:'term',tool:'改文件'})]});
+const fin=()=>{const d=base(),o=['短信登录能用了','首页和手机版都改好了','PDF 和表格都能导出','','旧账本全部搬完，数量对得上'];
+ d.teams[0].kids.forEach((n,i)=>{n.s='done';n.t=[3,9,14,26,31][i];n.text=o[i]||n.text;n.sub=[]});d.solo.forEach(n=>{n.s='done'});d.solo[0].t=8;d.solo[0].text='52 篇都归好类了';return d};
+const stale=()=>{const d=base();[d.teams[0].root,...d.teams[0].kids,...d.solo].forEach(n=>{if(n.s!='done'&&n.s!='fail')n.s='lost';n.sub=[]});d.stale=true;return d};
+
+const all=d=>[...d.teams.flatMap(t=>[t.root,...t.kids]),...d.solo];
+const count=(d,s)=>[...d.teams.flatMap(t=>t.kids),...d.solo].filter(n=>n.s==s).length;
+const left=k=>k.filter(n=>n.s!='done'&&n.s!='fail').length;
+const rootLine=t=>{const l=left(t.kids);return l?`派出 ${t.kids.length} 个，还有 ${l} 个没完`:`派出的 ${t.kids.length} 个都结束了`};
+function find(d,id){for(const n of all(d)){if(n.id==id)return n;for(const c of n.sub)if(c.id==id)return c}}
+function heading(d){
+  if(d.stale)return `<div class="head"><span class="h1">读不到最新状态</span><div class="h2"><span>停在 3 分钟前的样子</span><button class="link" type="button">重试</button></div></div>`;
+  const c={};['wait','busy','fail','done'].forEach(s=>c[s]=count(d,s));
+  let main,rest;
+  if(c.wait){main=`<button class="h1" type="button" data-jump="wait">${c.wait} 个在等你</button>`;rest=['busy','fail','done']}
+  else if(c.busy){main=`<span class="h1">${c.busy} 个在忙</span>`;rest=['fail','done']}
+  else if(c.fail){main=`<span class="h1">都停下了，${c.fail} 个失败</span>`;rest=['done']}
+  else{main='<span class="h1">都做完了</span>';rest=[]}
+  const r=rest.filter(s=>c[s]).map(s=>`<span>${glyph(s,12)}${c[s]} 个${W[s]}</span>`).join('');
+  return `<div class="head">${main}${r?`<div class="h2">${r}</div>`:c.done&&!rest.length?`<div class="h2"><span>${glyph('done',12)}一共 ${c.done} 个</span></div>`:''}</div>`;
+}
+function detail(n,d){
+  const team=d.teams.find(t=>t.root===n);
+  if(team)return `<div class="det"><p>${rootLine(team)}。</p><dl class="kv"><dt>任务</dt><dd>${esc(n.task)}</dd><dt>类型</dt><dd>${n.kind} 聊天</dd></dl><button class="go" type="button">打开工作区</button></div>`;
+  if(n.via=='sub'){const p=all(d).find(x=>x.sub.includes(n));return `<div class="det"><dl class="kv" style="margin-top:0"><dt>正在</dt><dd>${esc(n.tool)}</dd><dt>谁开的</dt><dd>${esc(p?p.name:'')}</dd></dl></div>`}
+  return `<div class="det"><p>${esc(n.text)}</p><dl class="kv"><dt>任务</dt><dd>${esc(n.task)}</dd>${n.s=='busy'&&n.tool?`<dt>正在</dt><dd>${esc(n.tool)}</dd>`:''}<dt>在哪</dt><dd>${esc(n.ws)}</dd><dt>类型</dt><dd>${n.kind} ${n.via=='term'?'终端':'聊天'}</dd></dl><button class="go" type="button">${n.via=='term'?'打开终端':'打开工作区'}</button></div>`;
+}
+const label=(n,d)=>{const t=d.teams.find(t=>t.root===n);return `${n.name}，${t?rootLine(t):W[n.s]+'，'+when(n)}`};
+
+class View{
+  constructor(el,data,o={}){this.el=el;this.d=data;this.o=o;this.sel=o.sel||null;this.open=o.open||null;this.shut=new Set();this.un=new Set();el.__v=this;
+    this.d.teams.forEach(t=>{if(t.shut)this.shut.add(t.root.id)});
+    el.addEventListener('click',e=>this.click(e));el.addEventListener('keydown',e=>this.key(e));this.render();}
+  get cur(){return this.sel&&find(this.d,this.sel)}
+  set(id,s){const n=find(this.d,id);if(!n||n.s==s)return;
+    n.keep=n.keep||{};n.keep[n.s]={text:n.text,t:n.t,sub:n.sub,to:n.to,mid:n.mid};
+    const k=n.keep[s];n.s=s;
+    if(k)Object.assign(n,k);else{n.text=GEN[s];n.t=0;n.to=0;n.mid=s=='wait'?1:undefined;if(s=='done'||s=='fail')n.sub=[]}
+    if(this.sel&&!this.cur)this.sel=id;
+    document.getElementById('live').textContent=`${n.name}：${W[s]}`;this.render(id);}
+  said(b){if(!b.parentNode.querySelector('.said'))b.insertAdjacentHTML('afterend','<span class="said" role="status">这是示例，不会真的跳</span>')}
+  pick(id){this.sel=id;this.render();this.focus()}
+  focus(){const f=this.el.querySelector(`[data-id="${this.sel}"]`);f&&f.focus({preventScroll:true})}
+  changed(){this.o.on&&this.o.on(this)}
+}
+
+/* A 枝干 */
+class Tree extends View{
+  size(){const w=this.el.clientWidth;return w<250?'s':w>=480?'l':'m'}
+  list(){const out=[],d=this.d,dense=all(d).length>12;
+    const put=(n,lv,x={})=>out.push({n,lv,...x});
+    const ord=k=>k.map((n,i)=>[n,i]).sort((a,b)=>RANK[a[0].s]-RANK[b[0].s]||a[1]-b[1]).map(a=>a[0]);
+    d.teams.forEach(t=>{const shut=this.shut.has(t.root.id);put(t.root,1,{team:t,ex:!shut});if(shut)return;
+      const k=ord(t.kids),dn=k.filter(n=>n.s=='done'),fold=dn.length>3&&dn.length<k.length;
+      k.filter(n=>!fold||n.s!='done').forEach(n=>{const sh=this.shut.has(n.id);put(n,2,{p:t.root.id,dense,ex:n.sub.length?!sh:undefined});if(!sh)n.sub.forEach(c=>put(c,3,{p:n.id}))});
+      if(fold){const id='f-'+t.root.id,op=this.un.has(id);out.push({fold:id,lv:2,p:t.root.id,ex:op,num:dn.length});if(op)dn.forEach(n=>put(n,2,{p:t.root.id,dense}))}});
+    if(d.solo.length){if(d.teams.length)out.push({cap:'你自己开的'});ord(d.solo).forEach(n=>put(n,1,{dense}))}
+    return out}
+  item(r){
+    if(r.cap)return `<div class="cap2" role="presentation">${r.cap}</div>`;
+    const pad=`padding-left:${8+(r.lv-1)*(this.sz=='s'?18:24)}px`;
+    if(r.fold)return `<div class="it fold lv2" role="treeitem" aria-level="2" aria-expanded="${r.ex}" tabindex="-1" data-id="${r.fold}" data-p="${r.p}" aria-label="做完 ${r.num} 个"><div class="row" style="${pad}"><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg><span class="bd"><span class="l1"><span class="nm">做完 ${r.num} 个</span></span></span></div></div>`;
+    const n=r.n,on=this.sel==n.id,op=this.open==n.id,L=this.sz=='l';
+    let l2='';
+    if(r.team)l2=r.ex?rootLine(r.team):['wait','fail','busy','done'].filter(s=>r.team.kids.some(k=>k.s==s)).map(s=>r.team.kids.filter(k=>k.s==s).length+' 个'+W[s]).join('，');
+    else if(r.lv<3&&(n.s=='wait'||n.s=='fail'||(n.s=='busy'&&!r.dense)))l2=(n.s=='busy'?'':W[n.s]+'：')+n.text;
+    else if(this.d.stale&&n.s=='lost')l2='最后说：'+n.text;
+    const two=n.s=='wait'||n.s=='fail';
+    const g=r.team&&!r.ex&&r.team.kids.some(k=>k.s=='wait')?'wait':n.s;
+    return `<div class="it lv${r.lv} st-${n.s}${this.fresh==n.id&&n.s=='wait'?' flash':''}" role="treeitem" aria-level="${r.lv}"${r.ex===undefined?'':` aria-expanded="${r.ex}"`} aria-selected="${on}" tabindex="-1" data-id="${n.id}"${r.p?` data-p="${r.p}"`:''} aria-label="${esc(label(n,this.d))}"><div class="row" style="${pad}" title="${W[n.s]}">${glyph(g,r.lv==3?12:16,this.fresh==n.id)}<span class="bd"><span class="l1"><span class="nm">${esc(n.name)}</span>${r.team?`<button class="tg" type="button" tabindex="-1" data-tg="${n.id}" aria-label="${r.ex?'收起':'展开'}${esc(n.name)}的团队"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${r.ex?'M4 6l4 4 4-4':'M6 4l4 4-4 4'}"/></svg></button>`:`<span class="tm">${when(n)}</span>`}</span>${l2&&!(op&&!L&&!r.team)?`<span class="l2${two?' wrap2':''}">${esc(l2)}</span>`:''}</span></div>${op&&!L?`<div style="padding-left:${(r.lv-1)*(this.sz=='s'?18:24)}px">${detail(n,this.d)}</div>`:''}</div>`}
+  render(fresh){
+    this.fresh=fresh;const el=this.el,old={},hadFocus=el.contains(document.activeElement)&&document.activeElement.dataset.id;
+    el.querySelectorAll('.it').forEach(i=>old[i.dataset.id]=i.getBoundingClientRect().top-el.getBoundingClientRect().top);
+    this.sz=this.size();el.dataset.size=this.sz;el.classList.toggle('stale',!!this.d.stale);
+    if(!all(this.d).length){el.innerHTML=strip()+`<div class="empty"><svg width="64" height="72" viewBox="0 0 64 72" fill="none" aria-hidden="true"><path d="M14 18v26q0 10 10 10h12" stroke="var(--p-line)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="14" cy="10" r="7" stroke="var(--p-mut)" stroke-width="1.5"/><circle cx="44" cy="54" r="7" stroke="var(--p-line)" stroke-width="1.5" stroke-dasharray="3 3"/></svg><b>还没有 agent</b>开一个，它就会出现在这里</div>`;return}
+    const L=this.sz=='l';let side='';
+    if(L){const n=this.cur||all(this.d).find(n=>n.s=='wait')||all(this.d)[0];side=`<div class="side"><h4>${glyph(n.s)}${esc(n.name)}<span class="tm" style="margin-left:auto;font-weight:400">${this.d.teams.some(t=>t.root===n)?'':W[n.s]+' '+when(n)}</span></h4>${detail(n,this.d)}</div>`}
+    el.innerHTML=strip()+`<div class="cut"><div>${heading(this.d)}<div class="tree" role="tree" aria-label="agent 关系图"><svg class="lines" aria-hidden="true"></svg>${this.list().map(r=>this.item(r)).join('')}</div></div>${side}</div>`;
+    const its=[...el.querySelectorAll('.it')],t=its.find(i=>i.dataset.id==(hadFocus||this.sel))||its[0];t.tabIndex=0;if(hadFocus)t.focus({preventScroll:true});
+    if(fresh&&!calm()){const top=el.getBoundingClientRect().top;its.forEach(i=>{const o=old[i.dataset.id];if(o===undefined)return;const dy=o-(i.getBoundingClientRect().top-top);if(Math.abs(dy)>1)i.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.7,.2,1)'})});
+      const end=performance.now()+320,tick=()=>{this.wire();performance.now()<end&&requestAnimationFrame(tick)};tick()}
+    this.wire();this.changed()}
+  wire(){const tr=this.el.querySelector('.tree');if(!tr)return;const b=tr.getBoundingClientRect(),pos={};
+    tr.querySelectorAll('.it').forEach(i=>{const g=i.querySelector('.gl,.chev').getBoundingClientRect();pos[i.dataset.id]={x:g.left+g.width/2-b.left,y:g.top+g.height/2-b.top,r:g.width/2,p:i.dataset.p,w:i.classList.contains('st-wait')}});
+    let a='',z='';for(const k in pos){const c=pos[k],p=pos[c.p];if(!p)continue;const q=8,s=`<path${c.w?' class="w"':''} d="M${p.x} ${p.y+p.r+2}V${c.y-q}Q${p.x} ${c.y} ${p.x+q} ${c.y}H${c.x-c.r-2}"/>`;c.w?z+=s:a+=s}
+    tr.querySelector('.lines').innerHTML=a+z}
+  toggle(id){if(id.startsWith('f-')){this.un.has(id)?this.un.delete(id):this.un.add(id)}else this.shut.has(id)?this.shut.delete(id):this.shut.add(id);this.render()}
+  act(id){if(id.startsWith('f-'))return this.toggle(id);const team=this.d.teams.find(t=>t.root.id==id);
+    if(team&&this.shut.has(id))return this.toggle(id);
+    this.open=this.open==id?null:id;this.sel=id;this.render()}
+  click(e){const b=e.target.closest('button');if(b){if(b.dataset.jump){const n=all(this.d).find(n=>n.s==b.dataset.jump);this.d.teams.forEach(t=>t.kids.includes(n)&&this.shut.delete(t.root.id));this.open=this.sel=n.id;this.render();this.focus()}else if(b.dataset.tg)this.toggle(b.dataset.tg);else if(b.classList.contains('go'))this.said(b);else if(b.classList.contains('link'))b.textContent='还是读不到';return}
+    if(e.target.closest('.det'))return;const i=e.target.closest('.it');if(i){this.act(i.dataset.id);const f=this.el.querySelector(`[data-id="${i.dataset.id}"]`);f&&f.focus({preventScroll:true})}}
+  key(e){const i=e.target;if(!i.classList||!i.classList.contains('it'))return;const its=[...this.el.querySelectorAll('.it')],x=its.indexOf(i),id=i.dataset.id,ex=i.getAttribute('aria-expanded');
+    const go=t=>{if(!t)return;its.forEach(o=>o.tabIndex=-1);t.tabIndex=0;t.focus()};
+    const k=e.key;if(k=='ArrowDown')go(its[x+1]);else if(k=='ArrowUp')go(its[x-1]);else if(k=='Home')go(its[0]);else if(k=='End')go(its[its.length-1]);
+    else if(k=='ArrowRight'){if(ex=='false')this.toggle(id);else if(ex=='true')go(its[x+1])}
+    else if(k=='ArrowLeft'){if(ex=='true')this.toggle(id);else if(i.dataset.p)go(its.find(o=>o.dataset.id==i.dataset.p))}
+    else if(k=='Enter'||k==' ')this.act(id);else return;e.preventDefault()}
+}
+
+/* B、C 共用：点选与下方详情 */
+class Canvas extends View{
+  card(){const n=this.cur;return n?`<div class="card"><div class="t">${glyph(n.s)}${esc(n.name)}<span class="tm">${this.d.teams.some(t=>t.root===n)?'':W[n.s]+' '+when(n)}</span></div>${detail(n,this.d)}</div>`:''}
+  render(){const f=this.el.contains(document.activeElement);this.el.innerHTML=strip()+heading(this.d)+this.draw()+this.card();if(f)this.focus();this.changed()}
+  at(n){return `class="nd" role="button" tabindex="0" data-id="${n.id}" aria-pressed="${this.sel==n.id}" aria-label="${esc(label(n,this.d))}"`}
+  click(e){const b=e.target.closest('button');if(b){if(b.dataset.jump)this.pick(all(this.d).find(n=>n.s=='wait').id);else if(b.classList.contains('go'))this.said(b);return}
+    const n=e.target.closest('.nd');if(n)this.pick(n.dataset.id)}
+  key(e){const n=e.target.closest&&e.target.closest('.nd');if(!n)return;const l=[...this.el.querySelectorAll('.nd')],x=l.indexOf(n),k=e.key;
+    if(k=='Enter'||k==' ')this.pick(n.dataset.id);else if(k=='ArrowDown'||k=='ArrowRight')(l[x+1]||l[0]).focus();else if(k=='ArrowUp'||k=='ArrowLeft')(l[x-1]||l[l.length-1]).focus();else return;e.preventDefault()}
+}
+const big=(s,x,y,r)=>`<g transform="translate(${x-r} ${y-r}) scale(${r/8})">${mark(s)}</g>`;
+class Ring extends Canvas{
+  draw(){const t=this.d.teams[0],cx=140,cy=122,ord=['a1','a3','a2','a4','a5'],n=ord.map(i=>find(this.d,i));let e='',g='';
+    n.forEach((k,i)=>{const a=(-126+72*i)*Math.PI/180,x=cx+98*Math.cos(a),y=cy+92*Math.sin(a),L=Math.hypot(x-cx,y-cy),ux=(x-cx)/L,uy=(y-cy)/L;
+      e+=`<path class="lane${k.s=='wait'?' w':''}" d="M${cx+ux*29} ${cy+uy*29}L${x-ux*18} ${y-uy*18}"/>`;
+      let s='';k.sub.forEach((c,j)=>{const b=(-84+j*46)*Math.PI/180,sx=x+31*Math.cos(b),sy=y+31*Math.sin(b);e+=`<path class="lane" d="M${x+17*Math.cos(b)} ${y+17*Math.sin(b)}L${x+24*Math.cos(b)} ${y+24*Math.sin(b)}"/>`;s+=`<g ${this.at(c)}><circle cx="${sx}" cy="${sy}" r="12" fill="transparent"/><circle class="sel" cx="${sx}" cy="${sy}" r="9"/>${big(c.s,sx,sy,5.5)}</g>`});
+      g+=`<g ${this.at(k)}><rect x="${x-34}" y="${i<2?y-36:y-18}" width="68" height="54" fill="transparent"/><circle class="sel" cx="${x}" cy="${y}" r="18.5"/>${big(k.s,x,y,14)}<text x="${x}" y="${i<2?y-24:y+33}" text-anchor="middle">${esc(k.name)}</text></g>`+s});
+    const r=t.root;
+    g=`<g ${this.at(r)}><circle class="sel" cx="${cx}" cy="${cy}" r="29.5"/><circle cx="${cx}" cy="${cy}" r="25" fill="var(--p-bg)" stroke="var(--p-mut)" stroke-width="1.5"/><text x="${cx}" y="${cy+4.5}" text-anchor="middle" font-weight="600">${r.name}</text></g>`+g;
+    const so=this.d.solo.map((k,i)=>{const x=82+i*116,y=308;return `<g ${this.at(k)}><rect x="${x-44}" y="${y-18}" width="88" height="54" fill="transparent"/><circle class="sel" cx="${x}" cy="${y}" r="18.5"/>${big(k.s,x,y,14)}<text x="${x}" y="${y+33}" text-anchor="middle">${esc(k.name)}</text></g>`}).join('');
+    return `<svg class="cv" viewBox="0 0 280 356" role="group" aria-label="agent 关系图">${e}${g}<text class="m" x="140" y="280" text-anchor="middle">你自己开的</text>${so}</svg>`}
+}
+class Time extends Canvas{
+  draw(){const X=m=>12+(60-m)*(256/60),t=this.d.teams[0],r=t.root,o=['a3','a2','a1','a5','a4'].map(i=>find(this.d,i));let y=36,e='',g='';
+    const id='h'+this.el.id;
+    const bar=(k,yy,h)=>{const x0=X(k.from),end=k.s=='done'||k.s=='fail'?k.to:0,x1=X(end);let b='';
+      if(k.s=='wait'){const m=X(Math.max(k.mid||1,3));b=`<rect x="${x0}" y="${yy}" width="${Math.max(m-x0,h)}" height="${h}" rx="${h/2}" fill="var(--p-line)"/><rect x="${m}" y="${yy-1}" width="${x1-m}" height="${h+2}" rx="${h/2}" fill="url(#${id})" stroke="var(--wait)"/>`}
+      else b=`<rect x="${x0}" y="${yy}" width="${Math.max(x1-x0,h)}" height="${h}" rx="${h/2}" fill="${k.s=='busy'?'var(--p-fg)':'var(--p-line)'}"/>`;
+      return {b,x0,x1}};
+    const rb=bar(r,y+16,4);g+=`<g ${this.at(r)}><rect class="sel" x="6" y="${y-5}" width="268" height="30" rx="7"/><rect x="6" y="${y-5}" width="268" height="30" fill="transparent"/><text x="${rb.x0}" y="${y+9}" font-weight="600">${r.name}</text>${rb.b}</g>`;
+    const ry=y+20;y+=34;
+    const lane=(k,p)=>{const {b,x0,x1}=bar(k,y+18,6),cap=k.s=='done'||k.s=='fail';
+      if(p)e+=`<path class="lane${k.s=='wait'?' w':''}" d="M${x0+3} ${ry}V${y+18}"/>`;
+      g+=`<g ${this.at(k)}><rect class="sel" x="${x0-6}" y="${y-5}" width="${274-x0+6}" height="34" rx="7"/><rect x="${x0-6}" y="${y-5}" width="${274-x0+6}" height="34" fill="transparent"/>${x0+8+k.name.length*12>270?`<text x="268" y="${y+10}" text-anchor="end">`:`<text x="${x0+(p?8:0)}" y="${y+10}">`}${esc(k.name)}</text>${b}${cap?big(k.s,Math.min(x1+1,262),y+21,7):''}</g>`;
+      const top=y+24;y+=36;
+      if(k.sub.length){k.sub.slice().sort((a,b)=>a.from-b.from).forEach(c=>{const cx0=X(c.from),ex=X(Math.max(...k.sub.map(s=>s.from)))-8;e+=`<path class="lane" d="M${cx0+2} ${top}V${y+4}"/>`;g+=`<g ${this.at(c)}><rect class="sel" x="${ex-80}" y="${y-5}" width="${274-ex+80}" height="17" rx="5"/><rect x="${ex-80}" y="${y-5}" width="${274-ex+80}" height="17" fill="transparent"/><text class="m" x="${ex}" y="${y+8}" text-anchor="end">${esc(c.name)}</text><rect x="${cx0}" y="${y+2}" width="${X(0)-cx0}" height="4" rx="2" fill="var(--p-mut)"/></g>`;y+=18});y+=8}};
+    o.forEach(k=>lane(k,1));
+    y+=6;g+=`<text class="m" x="12" y="${y+10}">你自己开的</text>`;y+=24;this.d.solo.forEach(k=>lane(k,0));
+    const tick=(m,s,a)=>`<path d="M${X(m)} 18v5" stroke="var(--p-line)" stroke-width="1"/><text class="m" x="${X(m)}" y="12" text-anchor="${a}">${s}</text>`;
+    return `<svg class="cv" viewBox="0 0 280 ${y}" role="group" aria-label="agent 时间轴"><defs><pattern id="${id}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--p-bg)"/><rect width="2.5" height="5" fill="var(--wait)"/></pattern></defs>${tick(60,'1 小时前','start')}${tick(30,'30 分前','middle')}${tick(0,'现在','end')}${e}${g}</svg>`}
+}
+
+/* 页面装配 */
+const $=s=>document.querySelector(s);
+function control(v){const c=$(`[data-for="${v.el.id}"]`),n=v.cur,ok=n&&n.via!='sub'&&!v.d.teams.some(t=>t.root===n);
+  const f=c.contains(document.activeElement)&&document.activeElement.dataset.s;
+  c.innerHTML=`<p>${ok?`试一试：把「${esc(n.name)}」改成`:'试一试：先选一个被派出去的 agent'}</p><div class="seg">${['wait','busy','done','fail'].map(s=>`<button class="btn" type="button" data-s="${s}" aria-pressed="${!!ok&&n.s==s}"${ok?'':' disabled'}>${W[s]}</button>`).join('')}</div>`;
+  c.onclick=e=>{const b=e.target.closest('[data-s]');if(b)v.set(v.sel,b.dataset.s)};if(f){const b=c.querySelector(`[data-s="${f}"]`);b&&b.focus()}}
+new Tree($('#A'),base(),{sel:'a1',on:control});
+new Ring($('#B'),base(),{sel:'a1',on:control});
+new Time($('#C'),base(),{sel:'a1',on:control});
+[['只有 1 个','没有上级，就不画线',one()],['没有 agent','',{teams:[],solo:[]}],['读不到数据','留着上次的样子，不假装还在忙',stale()],['全部做完','没有颜色，也没有东西在动',fin()],['15 个以上','要你管的在最前，做完的收起来',many()]].forEach(([a,b,d],i)=>{const f=document.createElement('figure');f.innerHTML=`<figcaption><b>${a}</b>${b?'　'+b:''}</figcaption><div class="panel" id="case${i}"></div>`;$('#cases').append(f);new Tree(f.lastChild,d)});
+new Tree($('#lt'),base());new Tree($('#dk'),base());
+const wd=$('#wd'),wide=new Tree(wd,base(),{sel:'a5',open:'a5'});
+const setW=w=>{wd.style.width=w+'px';$('#w').value=w;$('#wo').textContent=w+'px';wide.render()};
+$('#w').oninput=e=>setW(+e.target.value);document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>setW(+b.dataset.w));
+new Tree($('#dt'),base(),{sel:'a5',open:'a5'});
+const mo=new Tree($('#mo'),base(),{sel:'a3'});
+document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>mo.set('a3',b.dataset.play));
+$('#calm').onchange=e=>document.body.classList.toggle('calm',e.target.checked);
+$('#mpts').innerHTML=[['wait','变成等你','亮一下，滑到最前面，连线变橙。只提醒一次，不一直闪。'],['done','做完','画一个勾，颜色退下去，滑到最后。'],['fail','失败','换成红色方框，原因直接写在下面。'],['busy','在忙','只有小圆环慢慢转。整个面板平时就这一处在动。']].map(([s,a,b])=>`<li class="ic">${glyph(s)}<div><b>${a}</b><span>${b}</span></div></li>`).join('');
+$('#legend').innerHTML=['wait','busy','fail','done','idle','lost'].map(s=>`<span style="display:inline-flex;gap:6px;align-items:center">${glyph(s)}${W[s]}</span>`).join('');
+setW(innerWidth>700?600:220);
+let rt;const redo=()=>{clearTimeout(rt);rt=setTimeout(()=>document.querySelectorAll('.panel').forEach(p=>{const v=p.__v;if(v instanceof Tree){if(v.size()!=v.sz)v.render();else v.wire()}}),60)};
+addEventListener('resize',redo);document.fonts&&document.fonts.ready.then(redo);
+})();
+</script>
+</body>
+</html>

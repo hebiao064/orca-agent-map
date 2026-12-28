@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent 地图：界面提案</title>
+<style>
+:where(:root){color-scheme:light dark}
+:root{--bg:var(--background,light-dark(#fff,#0a0a0a));--fg:var(--foreground,light-dark(#0a0a0a,#f0f0f0));--mut:var(--muted-foreground,light-dark(#696969,#acacac));--hair:light-dark(#e3e3e1,#2b2d2f)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/22px var(--font-sans,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);-webkit-text-size-adjust:100%}
+main{padding:12px;max-width:960px;margin:0 auto}
+h1,h2,p,dl,dd,ol{margin:0;padding:0}button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid light-dark(#525252,#c8c8c8);outline-offset:3px}
+.sw{display:flex;gap:6px;margin-bottom:12px}
+.b{min-height:32px;padding:0 12px;border:1px solid var(--hair);border-radius:8px;background:none;cursor:pointer;font-size:13px}
+.b[aria-pressed=true]{border-color:var(--fg)}
+.map{position:relative;overflow:hidden;border:1px solid var(--hair);border-radius:12px;
+ --land:light-dark(#fafaf8,#131415);--water:light-dark(#e6edf0,#1c252a);--park:light-dark(#eef2ea,#181e19);--ink:light-dark(#111,#f0f0f0);--dim:light-dark(#666,#a8a8a8);--card:light-dark(#fff,#1e2022);
+ --wait:light-dark(#ea580c,#f97316);--wt:light-dark(#b93a09,#fdba74);--fail:light-dark(#d02424,#f87171);--ft:light-dark(#b91c1c,#fca5a5);
+ --l0:light-dark(#2a8c99,#5fbcc8);--l1:light-dark(#b0912a,#d3b765);--l2:light-dark(#2f6db5,#74aae4);--l3:light-dark(#8a62a8,#b895d3);--l4:light-dark(#3a8f69,#69bd97);--l5:light-dark(#5d6b7c,#9aa8b9);--l6:light-dark(#a0705d,#c99c8a);
+ background:var(--land);color:var(--ink)}
+.map svg.m{display:block;width:100%}
+.ln{fill:none;stroke-linejoin:round;stroke-linecap:round;transition:opacity .2s}
+.hit{fill:none;stroke:transparent;stroke-width:26;cursor:pointer;pointer-events:stroke}
+.st{fill:var(--land);stroke-width:2}
+.map text{font-size:12px;fill:var(--dim);paint-order:stroke;stroke:var(--land);stroke-width:4px;stroke-linejoin:round}
+.map text.hub{font-size:14px;font-weight:650;fill:var(--ink)}
+.g{transition:opacity .2s}.pick .g:not(.on),.pick .lb:not(.on){opacity:.22}
+.head{position:absolute;right:20px;top:16px;text-align:right;pointer-events:none}
+.head h1{font-size:18px;line-height:26px;font-weight:650}.head p{font-size:13px;line-height:20px;color:var(--dim)}
+.slim .head{position:static;text-align:left;padding:14px 14px 2px}.slim .head h1{font-size:15px;line-height:22px}.slim .head p{font-size:12px}
+.lb{position:absolute;text-align:left;background:none;border:0;padding:0;cursor:pointer;font-size:12px;line-height:18px;transition:opacity .2s;border-radius:4px}
+.lb .n{display:flex;gap:8px;align-items:baseline;height:20px;white-space:nowrap}
+.lb .n b{font-size:14px;font-weight:650}.lb .n span{font-size:13px;font-weight:500}
+.lb .x{margin-top:20px;display:block}
+.lb .p{display:block;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb.wait .n span,.lb.wait .p,.late{color:var(--wt)!important}.lb.wait .p{white-space:normal}
+.lb.fail .n span,.lb.fail .p{color:var(--ft)}.lb.done .n b{font-weight:500}.lb.done .n span{color:var(--dim)}
+.tl{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:3px;color:var(--dim)}
+.tl i{font-style:normal;display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.tl i.now{color:var(--ink);font-weight:500}
+.ic{width:16px;height:16px;border-radius:4px;display:inline-grid;place-items:center;border:1px solid light-dark(#cfcfcc,#46494c)}
+.now .ic{background:var(--ink);border-color:var(--ink);color:var(--land)}
+.lb.sub{display:flex;gap:7px;align-items:center;height:18px;white-space:nowrap}.lb.sub em{font-style:normal;color:var(--dim)}
+.pop{position:absolute;width:264px;max-width:calc(100% - 20px);background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:14px;font-size:13px;line-height:20px;box-shadow:0 8px 28px rgb(0 0 0/.12);z-index:3}
+.pop h2{font-size:15px;line-height:22px;font-weight:650;display:flex;justify-content:space-between;gap:8px}.pop h2 button{border:0;background:none;cursor:pointer;color:var(--dim);font-size:13px;font-weight:400;min-width:32px;min-height:24px}
+.pop dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin-top:8px}.pop dt{color:var(--dim)}
+.pop ol{list-style:none;margin-top:10px}.pop li{position:relative;padding-left:18px;padding-bottom:4px}
+.pop li::before{content:"";position:absolute;left:1px;top:6px;width:6px;height:6px;border:2px solid var(--c);border-radius:50%;background:var(--card);z-index:1}
+.pop li:not(:last-child)::after{content:"";position:absolute;left:4px;top:12px;bottom:-8px;border-left:2px solid var(--c)}
+.pop .b{margin-top:10px}
+.tr{animation:br 2.8s ease-in-out infinite}@keyframes br{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.tr{animation:none}.ln,.g,.lb{transition:none}}
+.read{margin:10px 2px 0;color:var(--mut);font-size:13px}
+.note{margin-top:26px;display:grid;gap:16px;padding:0 2px}.note h2{font-size:15px;font-weight:650}.note p{color:var(--mut)}.note b{color:var(--fg);font-weight:600}
+@media (max-width:640px){.b{min-height:40px}}
+</style></head><body><main>
+<div class="sw"><button class="b" data-v="wide" aria-pressed="true">拖宽时</button><button class="b" data-v="slim" aria-pressed="false">侧栏 280px</button></div>
+<div class="map" id="map"></div>
+<p class="read">河上的车就是现在。右边的线越长，离做完越远。图标涂实的工具是正在用的。点一条线看详情。</p>
+<div class="note">
+<div><h2>时间和工具从哪来</h2><p><b>正在用什么工具、干了多久</b>，Orca 里有。</p><p><b>还要多久、打算用什么工具</b>，Orca 里没有，要 agent 开工时自己报一句。没报的就写「没报」，不替它编。报得不准会显示「晚点」。</p></div>
+<div><h2>要你定一件事</h2><p><b>要不要规定每个 agent 开工先报「大概多久、用什么工具」？</b>建议要，不然右边那段线画不出来。</p></div>
+</div></main>
+<script>
+(()=>{
+const I={Chrome:'<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.3"/><path d="M8 5.7h5.5M6 9.2L3.2 4.5M10 9.2L7.3 14"/>','上网搜索':'<circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4L14 14"/>',Python:'<path d="M5.5 4L2 8l3.5 4M10.5 4L14 8l-3.5 4"/>','改文件':'<path d="M3 13l.6-2.8L10.8 3 13 5.2 5.8 12.4z"/>','终端':'<path d="M3 5l3 3-3 3M8 12h5"/>','看图片':'<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M3 11l3-3 5 5"/>'};
+const D=[
+{id:'a',n:'登录页',s:'wait',by:1,say:'验证码走短信还是邮箱？短信要另外付费。',used:42,wait:12,left:20,tools:['改文件','Chrome'],task:'接入手机号登录',k:'Claude',st:['读完文档','画好表单']},
+{id:'d',n:'导出账单',s:'busy',by:1,say:'还差表格格式',used:20,est:15,now:'Python',tools:['Python','改文件'],task:'导出 PDF 和表格',k:'Codex',st:['PDF 好了']},
+{id:'c',n:'首页改版',s:'busy',by:1,say:'正在调手机版',used:31,est:100,now:'改文件',tools:['改文件','Chrome','看图片'],task:'重做首页布局',k:'Claude',st:['看完旧版','定了配色','改好间距'],subs:[['对比配色',5,'看图片'],['检查手机排版',10,'Chrome'],['找旧设计稿',0,'终端']]},
+{id:'b',n:'数据迁移',s:'fail',by:1,say:'备份空间不够，原数据没动',used:32,est:60,ago:18,tools:['Python','终端'],task:'把旧账本搬到新格式',k:'Claude',st:['备份','开始搬']},
+{id:'f',n:'汇率接口',s:'done',by:1,say:'接好了，支持 12 种货币',used:49,est:40,ago:5,tools:['上网搜索','Python'],task:'接入每日汇率',k:'Claude',st:['选好来源','接通']},
+{id:'e',n:'比较机票',s:'busy',by:0,say:'还剩 2 家没查',used:14,est:25,now:'上网搜索',tools:['上网搜索','Chrome'],task:'找最便宜的出发日',k:'Claude',st:['查完 3 家']},
+{id:'g',n:'整理读书笔记',s:'done',by:0,say:'52 篇都归好类了',used:22,est:30,ago:12,tools:['改文件'],task:'给笔记分类',k:'Codex',st:['归类']}];
+const R=m=>m>30?Math.round(m/5)*5:m,T=m=>m<60?m+' 分':Math.floor(m/60)+' 小时'+(m%60?' '+m%60+' 分':'');
+const ic=t=>`<span class="ic"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[t]}</svg></span>`;
+const rnd=(p,r)=>{let d=`M${p[0]}`;for(let i=1;i<p.length-1;i++){const [a,b,c]=[p[i-1],p[i],p[i+1]],l1=Math.hypot(b[0]-a[0],b[1]-a[1]),l2=Math.hypot(c[0]-b[0],c[1]-b[1]),q=Math.min(r,l1/2,l2/2);d+=`L${b[0]-(b[0]-a[0])/l1*q} ${b[1]-(b[1]-a[1])/l1*q}Q${b} ${b[0]+(c[0]-b[0])/l2*q} ${b[1]+(c[1]-b[1])/l2*q}`}return d+`L${p[p.length-1]}`};
+const map=document.getElementById('map');let sel=null;
+function draw(){
+ const W=map.clientWidth,S=W<560;map.classList.toggle('slim',S);map.classList.toggle('pick',!!sel);
+ const sw=S?4:6,gap=S?6:9,ch=S?12:34,rw=S?12:46,hy=S?40:52,ux=S?14:44,hx=S?51:148,J=S?0:46;
+ let y=S?92:122;const rows=D.map(a=>{const o={a,y};if(a.s=='busy')y+=S?92:94;else if(a.s=='wait')y+=S?96:88;else y+=S?80:82;if(a.subs){o.sy=a.subs.map((_,i)=>o.y+(S?84:82)+i*28);y+=a.subs.length*28+18}return o});
+ const H=y-(S?22:16),by=rows[5].y-52,pk=rows[3].y+24,r0=S?86:Math.round(W*.52),r1=S?86:r0-54,rx=v=>v<by?r0:r1,px=v=>(W-(S?16:40)-rx(v)-rw/2)/72;
+ const boss=rows.filter(r=>r.a.by),mine=rows.filter(r=>!r.a.by);let g='',lab='';
+ const riv=(d)=>[[r0+d,-20],[r0+d,by-8+(d>0?18:0)],[r1+d,by+46+(d>0?18:0)],[r1+d,H+30]];
+ const lE=riv(-rw/2),rE=riv(rw/2).reverse();
+ let base=`<path d="${rnd(S?[[r0-rw/2,-20],[r0-rw/2,H+30]]:lE,30)}L${rnd(S?[[r0+rw/2,H+30],[r0+rw/2,-20]]:rE,30).slice(1)}Z" fill="var(--water)"/>`;
+ if(!S)base+=`<path d="${rnd([[W+20,pk-70],[W-150,pk-70],[W-230,pk+10],[W-230,pk+50],[W-160,pk+120],[W+20,pk+120]],24)}Z" fill="var(--park)"/><text x="${r1}" y="${H-14}" text-anchor="middle" style="stroke:var(--water)">现在</text>`;
+ const one=(r,i,n,x0,jog,ci)=>{const a=r.a,o=(n-1-i)*gap-(n-1)*gap/2,tx=x0+o,Y=r.y,j=jog&&i>2?J:0,jy=boss[2].y+22-o*.414,col=`var(--l${ci})`,X=rx(Y),now=X,done=a.s=='done'||a.s=='fail',end=done?(S?74:X-rw/2-12-a.ago*3.6):now;
+  const pts=[[tx,hy]];if(j)pts.push([tx,jy],[tx+j,jy+j]);pts.push([tx+j,Y-ch],[tx+j+ch,Y],[end,Y]);const hs=tx+j+ch;
+  let q='',late=a.s=='busy'&&a.est<a.used,left=a.s=='wait'?a.left:a.est-a.used,fut=X+rw/2+left*px(Y);
+  const solid=done&&a.s=='done'?`color-mix(in srgb,${col} 45%,var(--land))`:col;
+  q+=`<path class="ln" d="${rnd(pts,S?9:20)}" stroke="var(--land)" stroke-width="${sw+3}"/>`;
+  if(!done&&!late)q+=`<path class="ln" d="M${now} ${Y}H${fut}" stroke="color-mix(in srgb,${col} 32%,var(--land))" stroke-width="${sw}"/><circle class="st" cx="${fut}" cy="${Y}" r="${S?5:6.5}" style="stroke:${col}" stroke-width="2.5"/>`;
+  if(late)q+=`<path class="ln" d="M${now} ${Y}h${S?60:110}" stroke="var(--wait)" stroke-width="${sw-1}" stroke-dasharray="1 ${sw+4}"/>`;
+  if(a.s=='fail')q+=`<path class="ln" d="M${end+16} ${Y}H${S?W-20:X-rw/2-8}" stroke="color-mix(in srgb,${col} 38%,var(--land))" stroke-width="${sw-2}" stroke-dasharray="1 ${sw+4}"/>`;
+  if(a.subs){const bx=S?hs-3:hs+(X-hs)*.5;a.subs.forEach((s,k)=>{const sy=r.sy[k],e=X+rw/2+(s[1]||0)*px(Y)+(s[1]?0:(S?16:40)),c=S?8:20,vx=bx+(S?0:(2-k)*0);
+   q+=`<path class="ln" d="${rnd([[vx-(S?6:14),Y],[vx,Y+(S?6:14)],[vx,sy-c],[vx+c,sy],[X,sy]],S?6:12)}" stroke="${col}" stroke-width="${S?2:2.5}"/><path class="ln" d="M${X} ${sy}H${e}" stroke="color-mix(in srgb,${col} 45%,var(--land))" stroke-width="${S?2:2.5}"${s[1]?'':' stroke-dasharray="1 5"'}/><rect class="tr" x="${X-(S?5:7)}" y="${sy-3.5}" width="${S?10:14}" height="7" rx="3.5" fill="${col}"/>${s[1]?`<circle class="st" cx="${e}" cy="${sy}" r="3.5" style="stroke:${col}"/>`:''}`;
+   lab+=`<button class="lb sub ${sel==a.id?'on':''}" data-id="${a.id}" style="left:${e+(s[1]?10:8)}px;top:${sy-9}px">${ic(s[2])}${s[0]}<em>${s[1]?'约 '+T(s[1]):'没报'}</em></button>`})}
+  q+=`<path class="ln" d="${rnd(pts,S?9:20)}" stroke="${solid}" stroke-width="${sw}"/>`;
+  if(!S){const x0=hs+16,x1=done?end-24:X-rw/2-(late?a.used-a.est:0)*3.6-34,m=a.st.length;a.st.forEach((t,k)=>{const x=m==1?(x0+x1)/2+20:x0+16+(x1-x0-28)*(k/(m-1));q+=`<circle class="st" cx="${x}" cy="${Y}" r="2.8" style="stroke:none"/>`;if(!done&&(m==1||(x1-x0-28)/(m-1)>54))q+=`<text x="${x}" y="${Y-12}" text-anchor="middle">${t}</text>`})}
+  if(late&&!S)q+=`<path d="M${X-rw/2-(a.used-a.est)*3.6} ${Y-8}v16" stroke="var(--dim)" stroke-width="2"/>`;
+  if(a.s=='wait')q+=`<circle cx="${now}" cy="${Y}" r="${S?9:11}" fill="var(--wait)" stroke="var(--land)" stroke-width="2.5"/><g transform="translate(${now-(S?7:8)} ${Y-(S?7:8)}) scale(${S?.875:1})"><path d="M6 6.4a2 2 0 1 1 2.9 1.8c-.6.3-.9.7-.9 1.3" fill="none" stroke="var(--land)" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="11.7" r="1.05" fill="var(--land)"/></g>`;
+  else if(a.s=='busy')q+=`<rect x="${now-(S?10:15)}" y="${Y-(S?6:8)}" width="${S?20:30}" height="${S?12:16}" rx="${S?6:8}" fill="var(--ink)" stroke="var(--land)" stroke-width="2.5"/><circle class="tr" cx="${now+(S?4:7)}" cy="${Y}" r="${S?2:2.5}" fill="var(--land)"/>`;
+  else if(a.s=='fail')q+=`<rect x="${end-8}" y="${Y-8}" width="16" height="16" rx="4" fill="var(--land)" stroke="var(--fail)" stroke-width="2"/><path d="M${end-3} ${Y-3}l6 6m0-6l-6 6" stroke="var(--fail)" stroke-width="2" stroke-linecap="round"/>`;
+  else q+=`<circle cx="${end}" cy="${Y}" r="8" fill="var(--land)" stroke="${col}" stroke-width="2"/><path d="M${end-3.5} ${Y+.3}l2.5 2.5 4.5-5" fill="none" stroke="var(--ink)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`;
+  q+=`<path class="hit" data-id="${a.id}" d="M${hs} ${Y}H${done?end:Math.max(fut,X+60)}"/>`;
+  g+=`<g class="g ${sel==a.id?'on':''}">${q}</g>`;
+  const lx=done&&!S?hs+8:X+rw/2+(S?10:16),mw=done&&!S?X-rw/2-lx-6:W-lx-(S?8:14);
+  const tm=a.s=='wait'?`等你 ${T(a.wait)}`:a.s=='fail'?'停了':a.s=='done'?`${T(a.ago)}前做完`:late?`晚点 ${T(a.used-a.est)}`:`约 ${T(R(left))}`;
+  lab+=`<button class="lb ${a.s} ${sel==a.id?'on':''}" data-id="${a.id}" aria-expanded="${sel==a.id}" style="left:${lx}px;top:${Y-31}px;width:${mw}px"><span class="n"><b>${a.n}</b><span class="${late?'late':''}">${tm}</span></span><span class="x"><span class="p">${a.s=='done'?`用了 ${T(a.used)}，估 ${T(a.est)}`:a.say}</span>${a.s=='busy'?`<span class="tl">${a.tools.map(t=>`<i class="${t==a.now?'now':''}">${ic(t)}${t}</i>`).join('')}</span>`:''}</span></button>`};
+ [...mine].reverse().forEach((r,i)=>one(r,mine.length-1-i,mine.length,ux,0,5+(mine.length-1-i)));
+ [...boss].reverse().forEach((r,i)=>one(r,boss.length-1-i,boss.length,hx,1,boss.length-1-i));
+ const cap=(x,n)=>{const w=(n-1)*gap+(S?14:20),h=S?14:20;return `<rect x="${x-w/2}" y="${hy-h/2}" width="${w}" height="${h}" rx="${h/2}" fill="var(--land)" stroke="var(--ink)" stroke-width="${S?2:2.5}"/>`};
+ const hub=`<path d="M${ux} ${hy}H${hx}" stroke="var(--ink)" stroke-width="${S?2:2.5}"/>${cap(ux,2)}${cap(hx,5)}<text class="hub" x="${ux}" y="${hy-(S?14:20)}" text-anchor="middle">你</text><text class="hub" x="${hx}" y="${hy-(S?14:20)}" text-anchor="middle">总管</text>`;
+ const f=map.contains(document.activeElement)&&document.activeElement.dataset.id;
+ map.innerHTML=`<div class="head"><h1>1 个在等你，3 个在干活</h1><p>最晚的约 1 小时 10 分后做完</p></div><div style="position:relative"><svg class="m" viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="agent 地图">${base}${g}${hub}</svg>${lab}${pop(rows,W,H,S,rx,rw)}</div>`;
+ if(f){const e=map.querySelector(`.lb[data-id="${f}"]`);e&&e.focus({preventScroll:true})}}
+function pop(rows,W,H,S,rx,rw){const r=rows.find(r=>r.a.id==sel);if(!r)return'';const a=r.a,ci=D.indexOf(a),end=a.s=='done'||a.s=='fail',top=a.subs?r.sy[a.subs.length-1]+18:r.y+(a.s=='busy'?52:a.s=='wait'?(S?52:34):34),h=a.s=='busy'?330:300;
+ return `<div class="pop" role="group" aria-label="${a.n}详情" style="--c:var(--l${ci});left:${S?10:end?Math.max(12,rx(r.y)-300):Math.min(rx(r.y)+rw/2+16,W-280)}px;${top+h>H?`bottom:${Math.max(8,H-r.y+38)}px`:`top:${top}px`}"><h2>${a.n}<button type="button" data-x>关闭</button></h2><p style="color:var(--dim)">${a.task}</p><ol>${a.st.map(t=>`<li>${t}</li>`).join('')}<li><b>${a.say}</b></li></ol><dl><dt>时间</dt><dd>干了 ${T(a.used)}${a.est?`，估 ${T(a.est)}`:`，你回答后约 ${T(a.left)}`}</dd><dt>工具</dt><dd>${a.tools.join('、')}</dd><dt>类型</dt><dd>${a.k}，${a.by?'总管派的':'你开的'}</dd></dl><button class="b" type="button" data-go>过去看看</button></div>`}
+map.onclick=e=>{const go=e.target.closest('[data-go]');if(go){go.textContent='示例，不会真的跳';return}if(e.target.closest('[data-x]')){sel=null;return draw()}if(e.target.closest('.pop'))return;const t=e.target.closest('[data-id]');sel=t&&sel!=t.dataset.id?t.dataset.id:null;draw()};
+map.onkeydown=e=>{if(e.key=='Escape'&&sel){const i=sel;sel=null;draw();map.querySelector(`.lb[data-id="${i}"]`).focus()}};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x==b));map.style.width=b.dataset.v=='slim'?'280px':'';draw()});
+let w0=0;new ResizeObserver(()=>{if(map.clientWidth!=w0){w0=map.clientWidth;draw()}}).observe(map);
+})();
+</script></body></html>
