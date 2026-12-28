@@ -103,8 +103,8 @@ function readIn(ms) {
   timer = setTimeout(refresh, ms)
 }
 function refresh() {
-  // Orca closes a hidden panel; this covers a window that is minimised or behind another tab.
-  if (document.hidden) return readIn(REFRESH)
+  // Orca closes a hidden panel; this covers a minimised window. The first read always runs, so the map is there on return.
+  if (document.hidden && snapshot) return readIn(REFRESH)
   if (reading) return reading
   readAt = Date.now()
   reading = orca.plugin
