@@ -11,6 +11,16 @@ now, which tools it uses, and roughly how long is left. 中文说明在后半部
 - An agent that gave no estimate says **No estimate**. The map never guesses one.
 - Chinese and English. It follows Orca's language; change it at the bottom of the panel.
 
+## Install
+
+```sh
+orca plugin system on
+orca plugin install hebiao064/orca-agent-map
+```
+
+Orca lists the access it needs and the command that approves it. `orca plugin disable <key>` turns it
+off and `orca plugin uninstall <key>` removes it with its saved data; `orca plugin list` shows the key.
+
 ## Report time and tools at the start
 
 One line, updated whenever the plan changes:
