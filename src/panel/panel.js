@@ -1,17 +1,20 @@
 import { textFor } from '../shared/text.js'
 import { NARROW, countAgents, layout, splitByPlace } from './layout.js'
 import { colourPicker, drawCard, drawMap, esc } from './map.js'
+import { createRefresher } from './refresh.js'
 
-// One read is usually one short orca command, so these set what the open panel costs.
-// Orca does not tell the panel when you switch workspaces, so it looks every few seconds.
-const REFRESH = 3_000
-const AT_MOST = 2_000
+const MINUTE = 60_000
+/** Minutes between timed reads; 0 reads only when something happens. */
+const INTERVALS = [1, 5, 15, 30, 0]
+const LOOK = 3_000
 const app = document.getElementById('app')
+const tools = document.getElementById('tools')
 const live = document.getElementById('live')
 const pickColours = colourPicker()
 
 let language = 'auto'
 let scope = 'workspace'
+let interval = 5
 let snapshot = null
 let failing = false
 let selected = null
@@ -52,12 +55,24 @@ function footer(t) {
   return `<footer class="foot"><label>${t.language}<select id="language">${option('auto', t.auto)}${option('zh', '中文')}${option('en', 'English')}</select></label></footer>`
 }
 
+/** Kept apart from the map, so that a redraw never closes the open list. */
+function drawTools(t) {
+  const key = `${t.lang} ${interval}`
+  if (tools.dataset.key !== key) {
+    tools.dataset.key = key
+    tools.innerHTML = `<button type="button" id="refresh" aria-label="${t.refresh}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.7-4M13.5 1.8v3h-3"/></svg></button><select id="interval" aria-label="${t.interval}" title="${t.interval}">${INTERVALS.map((min) => `<option value="${min}"${min === interval ? ' selected' : ''}>${t.every(min)}</option>`).join('')}</select>`
+    app.style.setProperty('--tools', `${tools.offsetWidth}px`)
+  }
+  tools.firstChild.title = snapshot ? `${t.refresh} · ${t.updated(Date.now() - snapshot.at)}` : t.refresh
+}
+
 function render() {
   const t = text()
   const now = Date.now()
   const width = document.documentElement.clientWidth
   document.documentElement.lang = t.lang
   document.title = t.map
+  drawTools(t)
   app.className = `${width < NARROW ? 'narrow' : ''} ${failing ? 'old' : ''} ${selected ? 'picked' : ''}`
 
   let html
@@ -113,42 +128,52 @@ function announce(next) {
   states = new Map(next.agents.map((agent) => [agent.id, agent.state]))
 }
 
-let reading = null
-let readAt = -Infinity
-let again = false
-let timer = 0
-function readIn(ms) {
-  clearTimeout(timer)
-  timer = setTimeout(refresh, ms)
-}
-function refresh() {
+/** Resolves to false when Orca could not be read. */
+async function read() {
   // Orca closes a hidden panel; this covers a minimised window. The first read always runs, so the map is there on return.
-  if (document.hidden && snapshot) return readIn(REFRESH)
-  if (reading) return reading
-  readAt = Date.now()
-  reading = orca.plugin
-    .request('map.read', {}, { timeoutMs: 30_000 })
-    .then((next) => {
-      failing = false
-      announce(next)
-      snapshot = next
-    })
-    .catch(() => {
-      failing = true
-    })
-    .finally(() => {
-      reading = null
-      render()
-      readIn(again ? AT_MOST : REFRESH)
-      again = false
-    })
-  return reading
+  if (document.hidden && snapshot) return true
+  try {
+    const next = await orca.plugin.request('map.read', {}, { timeoutMs: 30_000 })
+    failing = false
+    announce(next)
+    snapshot = next
+  } catch {
+    failing = true
+  }
+  render()
+  return !failing
 }
-/** After a status change: soon, but never more often than every few seconds however busy the agents are. */
-const refreshSoon = () => {
-  if (reading) again = true
-  else readIn(Math.max(800, readAt + AT_MOST - Date.now()))
+const refresher = createRefresher({ read, every: interval * MINUTE })
+
+const lastState = new Map()
+function onActivity({ paneKey, state } = {}) {
+  const changed = lastState.get(paneKey) !== state
+  lastState.set(paneKey, state)
+  refresher.activity(changed)
 }
+
+/** Orca does not report a switch of workspaces, so this asks it which agents are on screen. It runs no command. */
+let onScreen = null
+async function look() {
+  if (document.hidden) return
+  const answer = await orca.host.call('agents.list').catch(() => null)
+  if (!answer) return
+  const next = answer.agents.map((agent) => agent.sessionId ?? agent.terminalId ?? agent.title).sort().join()
+  if (onScreen !== null && next !== onScreen) refresher.activity(true)
+  onScreen = next
+}
+
+tools.addEventListener('click', (event) => {
+  const button = event.target.closest('#refresh')
+  if (!button) return
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) button.firstChild.animate({ rotate: ['0deg', '360deg'] }, { duration: 600, easing: 'ease-in-out' })
+  refresher.now()
+})
+tools.addEventListener('change', (event) => {
+  interval = Number(event.target.value)
+  refresher.setEvery(interval ? interval * MINUTE : Infinity)
+  orca.storage.set('interval', interval).catch(() => {})
+})
 
 function choose(id) {
   selected = selected === id ? null : id
@@ -158,7 +183,7 @@ function choose(id) {
 
 app.addEventListener('click', (event) => {
   const at = (selector) => event.target.closest(selector)
-  if (at('[data-retry]')) return void refresh()
+  if (at('[data-retry]')) return void refresher.now()
   if (at('[data-close]')) return void close()
   if (at('.card') || at('.foot')) return
   const scoped = at('[data-scope]')
@@ -198,13 +223,19 @@ async function readLanguage() {
   render()
 }
 orca.settings.onDidChange(readLanguage)
-orca.on('agent.status.changed', refreshSoon)
+orca.on('agent.status.changed', onActivity)
 orca.on('theme', () => render())
-document.addEventListener('visibilitychange', () => document.hidden || refreshSoon())
+document.addEventListener('visibilitychange', () => document.hidden || refresher.activity(true))
 new ResizeObserver(() => render()).observe(document.documentElement)
 // Keeps "3 minutes" honest between reads.
 setInterval(render, 20_000)
+setInterval(look, LOOK)
 
-scope = (await orca.storage.get('scope').catch(() => null)) ?? scope
+const stored = (key) => orca.storage.get(key).catch(() => null)
+scope = (await stored('scope')) ?? scope
+const minutes = await stored('interval')
+if (INTERVALS.includes(minutes)) interval = minutes
+refresher.setEvery(interval ? interval * MINUTE : Infinity)
 await readLanguage()
-await refresh()
+look()
+await refresher.now()
