@@ -145,8 +145,6 @@ function drawRow(m, row, colours, t, selected) {
   let art = line(path, 'var(--land)', m.stroke + m.casing)
   if (length) art += line(`M${river} ${y}H${stop}`, soft(colour, 34), m.stroke) + `<circle class="st" cx="${stop}" cy="${y}" r="${S ? 5 : 6.5}" style="stroke:${colour}" stroke-width="2.5"/>`
   else if (!over) art += line(`M${river + (S ? 17 : 22)} ${y}h${S ? 32 : 84}`, late ? 'var(--wait)' : soft(colour, 60), S ? 3 : 5, `1 ${S ? 8 : 10}`)
-  // An agent that gave no estimate says so, instead of getting a guessed one.
-  if (agent.state === 'busy' && agent.eta === null) art += `<text x="${river + (S ? 58 : 118)}" y="${y + 4}">${t.unreported}</text>`
   let labels = ''
 
   if (row.subs.length) {
@@ -182,18 +180,7 @@ function drawRow(m, row, colours, t, selected) {
   if (!S && agent.steps.length) {
     const [a, b] = [(change ?? from) + 26, over ? end - 26 : river - half - 34]
     const steps = b > a ? agent.steps.slice(-3) : []
-    let room = river - half - 12
-    for (let i = steps.length - 1; i >= 0; i--) {
-      const sx = steps.length > 1 ? a + (i * (b - a)) / (steps.length - 1) : (a + b) / 2
-      art += `<circle class="stop" cx="${sx}" cy="${y}" r="2.8"/>`
-      // The newest step is already spelled out beside the train. Older ones are named only if they fit whole.
-      if (over || i === steps.length - 1) continue
-      const wide = textWidth(steps[i])
-      const tx = Math.max(from - 8, Math.min(sx - wide / 2, room - wide))
-      if (tx + wide > room) continue
-      art += `<text x="${tx}" y="${y - 12}">${esc(steps[i])}</text>`
-      room = tx - 14
-    }
+    steps.forEach((_, i) => (art += `<circle class="stop" cx="${steps.length > 1 ? a + (i * (b - a)) / (steps.length - 1) : (a + b) / 2}" cy="${y}" r="2.8"/>`))
   }
   art += over ? terminus(agent, end, y, colour) : train(agent, river, y, S)
   art += `<path class="hit" data-id="${esc(agent.id)}" d="M${from} ${y}H${over ? end : Math.max(stop, river + 60)}"/>`
@@ -201,8 +188,7 @@ function drawRow(m, row, colours, t, selected) {
   const left = over && !S ? from + 8 : river + half + (S ? 10 : 16)
   const width = over && !S ? river - half - left - 6 : m.W - left - (S ? 8 : 14)
   const time = `<span class="tm${late ? ' late' : ''}">${timeText(agent, t, now)}</span>`
-  const took = agent.state === 'done' && agent.start ? t.took(agent.since - agent.start) : ''
-  const say = agent.state === 'done' ? (S ? '' : took) : agent.say
+  const took = !S && agent.state === 'done' && agent.start ? t.took(agent.since - agent.start) : ''
   // Beside a running train the time shares the name's line; everywhere else it needs a line of its own.
   const inline = !S && !over
   let space = width
@@ -212,7 +198,7 @@ function drawRow(m, row, colours, t, selected) {
     : ''
   const aria = `${agent.name}, ${agent.kind ? `${agentName(agent.kind)}, ` : ''}${t.states[agent.state]}, ${timeText(agent, t, now)}${last ? `, ${t.tookOver(agentName(last.kind), last.state)}` : ''}`
   // Before its branches, so the keyboard reaches them in reading order.
-  labels = `<button type="button" class="lb ${agent.state}${over && S ? ' tight' : ''} ${selected === agent.id ? 'on' : ''}" data-id="${esc(agent.id)}" aria-label="${esc(aria)}" aria-expanded="${selected === agent.id}" style="left:${left}px;top:${y - (over && S ? 19 : 31)}px;width:${width}px"><span class="n">${logo(agent.kind)}<b title="${esc(agent.name)}">${esc(agent.name)}</b>${inline ? time : ''}</span><span class="x">${inline ? '' : time}${last ? `<span class="h">${esc(t.tookOver(agentName(last.kind), last.state))}</span>` : ''}${say ? `<span class="p">${esc(say)}</span>` : ''}${tools}</span></button>` + labels
+  labels = `<button type="button" class="lb ${agent.state}${over && S ? ' tight' : ''} ${selected === agent.id ? 'on' : ''}" data-id="${esc(agent.id)}" aria-label="${esc(aria)}" aria-expanded="${selected === agent.id}" style="left:${left}px;top:${y - (over && S ? 19 : 31)}px;width:${width}px"><span class="n">${logo(agent.kind)}<b title="${esc(agent.name)}">${esc(agent.name)}</b>${inline ? time : ''}</span><span class="x">${inline ? '' : time}${took ? `<span class="p">${took}</span>` : ''}${tools}</span></button>` + labels
   const on = selected === agent.id || row.subs.some((sub) => sub.agent && sub.id === selected)
   return { art: `<g class="g ${on ? 'on' : ''}">${art}</g>`, labels }
 }

@@ -90,12 +90,12 @@ export function textWidth(text, size = 12) {
   return em * size
 }
 
-function heights(agent, S, room) {
-  if (agent.before.length) return 18 + heights({ ...agent, before: [] }, S, room)
-  if (agent.state === 'busy') return S ? 112 : 96
-  if (agent.state === 'wait') return S ? (textWidth(agent.say) > room ? 112 : 96) : 92
-  if (agent.state === 'fail') return S ? 80 : 88
-  return S ? 66 : 84
+const showsTools = (agent) => agent.state === 'busy' && agent.tools.length > 0
+/** Room for a name, a time and perhaps a row of tools. Nothing else is written on the map. */
+function heights(agent, S) {
+  if (showsTools(agent)) return S ? 96 : 80
+  if (agent.state === 'done') return S ? 66 : 84
+  return S ? 74 : 70
 }
 
 export function layout(snapshot, width, { now = snapshot.at, open = new Set(), fill = 0 } = {}) {
@@ -134,15 +134,16 @@ export function layout(snapshot, width, { now = snapshot.at, open = new Set(), f
   const place = (agent, place, nested = []) => {
     const row = { agent, y, subs: [], ...place }
     // At the very narrowest a time can take two lines.
-    y += heights(agent, S, width - g.river - 24) + (width < 250 ? 18 : 0)
+    y += heights(agent, S) + (width < 250 ? 18 : 0)
     const branches = [
       ...(ended(agent.state) ? [] : agent.subs.map((sub) => ({ ...sub, state: sub.wait ? 'wait' : 'busy' }))),
       ...nested.map((one) => ({ ...one, agent: true }))
     ]
-    branches.slice(0, SUBS).forEach((sub, i) => row.subs.push({ ...sub, y: row.y + (S ? 100 : 84) + i * 28 }))
+    const first = row.y + (S ? 64 : 50) + (showsTools(agent) ? 20 : 0)
+    branches.slice(0, SUBS).forEach((sub, i) => row.subs.push({ ...sub, y: first + i * 28 }))
     if (branches.length) y += row.subs.length * 28 + 18
     if (branches.length > SUBS) {
-      row.moreSubs = { count: branches.length - SUBS, y: row.y + (S ? 100 : 84) + SUBS * 28 }
+      row.moreSubs = { count: branches.length - SUBS, y: first + SUBS * 28 }
       y += 24
     }
     rows.push(row)
@@ -197,7 +198,7 @@ export function layout(snapshot, width, { now = snapshot.at, open = new Set(), f
     if (!S && back.length && front.length) y += 40
     // The trunk steps sideways once, where the ended lines begin and there is room for a clean bend.
     const last = rows.at(-1)
-    if (!S && back.length && front.length && last.group === section.hub.id && y - last.y > 112) at.bend = { y: last.y + 24, by: 44 }
+    if (!S && back.length && front.length && last.group === section.hub.id && y - last.y > 104) at.bend = { y: last.y + 24, by: 44 }
     if (i === sections.length - 1 && back.length && front.length) bendAt = rows.length
     placeLines(back)
     foldRow(section.hub.id, section)

@@ -66,10 +66,12 @@ test('an agent keeps its colour when others come and go', () => {
   assert.equal(pick(['c', 'd'])('c'), before)
 })
 
-test('says when an agent gave no estimate, and never shows one', () => {
+test('shows how long an agent has run when it gave no estimate', () => {
+  const [trip] = single('zh', NOW).agents
   const { html } = draw(single('zh', NOW), 280, 'zh')
-  assert.match(html, /没报预计时间/)
+  assert.match(html, /已进行 8 分钟/)
   assert.doesNotMatch(html, /还需约/)
+  assert.match(drawCard(trip, [trip], textFor('zh'), NOW, 'red'), /没报预计时间/)
   assert.match(draw(demo('zh', NOW), 280, 'zh').html, /已晚点 5 分钟/)
 })
 
@@ -125,6 +127,18 @@ test('folds finished agents that are not on the main line', () => {
   }
   // With no coordinator there is no main line, so recent finished work stays.
   assert.equal(layout(solo('zh', NOW), 280, { now: NOW }).rows.length, 8)
+})
+
+test('keeps what agents say off the map, for the card to show', () => {
+  for (const make of [demo, relay]) {
+    const { agents } = make('zh', NOW)
+    for (const width of [280, 800]) {
+      const { html } = draw(make('zh', NOW), width, 'zh')
+      for (const said of new Set(agents.flatMap((one) => [one.say, ...one.steps]).filter(Boolean))) assert.ok(!html.includes(said), said)
+    }
+  }
+  const { agents } = demo('zh', NOW)
+  assert.match(drawCard(agents.find((one) => one.id === 'pay'), agents, textFor('zh'), NOW, 'red'), /两种付款方式先做哪一种？/)
 })
 
 test('one job keeps one line when another agent takes it over', () => {

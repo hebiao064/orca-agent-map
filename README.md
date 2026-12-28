@@ -11,7 +11,7 @@ Agent Map puts a transit map in Orca’s right sidebar. When several agents are 
   </picture>
 </p>
 
-In this example, **Payment flow** has been waiting 12 minutes for someone to pick a payment method. Follow the blue line back to **Product lead** to see who assigned it. The logo tells you which agent is running the job.
+In this example, **Payment flow** has been waiting 12 minutes for an answer. Click it to read the question. Follow the blue line back to **Product lead** to see who assigned it. The logo tells you which agent is running the job.
 
 By default you see the current workspace and its teams, including teammates working elsewhere. If the line at the top turns orange, someone in another workspace needs you. Click it to see everyone.
 
@@ -38,7 +38,7 @@ The worker masks likely secrets, addresses and emails before display or storage.
 
 ## Getting an estimate on the map
 
-**No estimate** means the agent hasn’t reported one. Ask it to give the time remaining when it starts and update it if the plan changes.
+If a line shows how long an agent has been running instead of the time left, it hasn’t reported an estimate. Ask it to give the time remaining when it starts and update it if the plan changes.
 
 A dispatched worker can put this in its task note.
 
@@ -73,7 +73,7 @@ Agent logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (Copyr
 
 ## 中文说明
 
-同时开了好几个 agent，哪个在等你回话？看 Orca 右侧栏的地铁图，先找橙色问号。上图里，做支付流程的 agent 已经等了 12 分钟，想知道先接哪种支付方式。顺着蓝线往回看，就知道任务是谁派的。
+同时开了好几个 agent，哪个在等你回话？看 Orca 右侧栏的地铁图，先找橙色问号。上图里，做支付流程的 agent 已经等了 12 分钟，点开能看到它在问什么。顺着蓝线往回看，就知道任务是谁派的。
 
 默认只画当前工作区和同一团队的 agent，派到别处的队友也能看见。顶部那行字变橙色，说明其他工作区有人等你，点一下就能看全部。
 
@@ -83,7 +83,7 @@ Agent logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (Copyr
 
 **这里只看进度。** 回复、派活和停止任务都得回 Orca 操作。插件以受信任的 worker 运行，需要读取 agent 状态（`agent:read`）、保存语言偏好（`settings:own`），以及在本机记住显示范围、刷新间隔、时间、工具和简短的进度说明（`storage:own`）。这些记录在 agent 消失 7 天后清理。agent 有动静时地图会刷新，也可以手动刷新。定时刷新默认每 5 分钟一次，关掉后仍会跟着 agent 的活动更新。疑似密钥、邮箱和地址会先遮掉，不存聊天记录，也不往外发数据。
 
-图上一直写着「没报预计时间」？让 agent 开工时自己估一下还要多久，计划有变再更新。总管派出的 agent 把这行写进任务备注就行。
+图上只写「已进行」多久，没写还要多久？说明 agent 没报预计时间。让 agent 开工时自己估一下还要多久，计划有变再更新。总管派出的 agent 把这行写进任务备注就行。
 
 ```sh
 orca orchestration task-update --note '预计 40 分钟 | 工具：Chrome、Python | 正在搭登录页'

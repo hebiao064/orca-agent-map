@@ -108,7 +108,7 @@ function placeOf(map, agent) {
   const row = map.rows.find((one) => one.agent.id === agent.id) ?? map.rows.find((one) => one.subs.some((sub) => sub.id === agent.id))
   if (!row) return { left: map.S ? 10 : 40, top: (map.stations.find(({ hub }) => hub.id === agent.id)?.y ?? map.hubY) + 18 }
   const last = row.subs.at(-1)
-  const under = last ? last.y + 18 : row.y + (map.S ? 76 : agent.state === 'busy' ? 56 : 36)
+  const under = last ? last.y + 18 : row.y + (map.S ? 58 : agent.state === 'busy' ? 44 : 36)
   return { left: map.S ? 10 : Math.min(map.riverAt(row.y) + map.flow / 2 + 16, map.W - 286), top: under }
 }
 

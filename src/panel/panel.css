@@ -79,11 +79,9 @@ button { font: inherit; color: inherit; }
 .lb .x { display: block; margin-top: 20px; }
 .lb .x .tm { display: block; font-size: 12px; white-space: normal; }
 .lb.tight .x { margin-top: 0; }
-.lb .p { display: block; overflow: hidden; color: var(--dim); text-overflow: ellipsis; white-space: nowrap; }
-.lb .h { display: block; overflow: hidden; color: var(--dim); text-overflow: ellipsis; white-space: nowrap; }
-.lb.wait .tm, .lb.wait .p { color: var(--wait-text); }
-.lb.wait .p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
-.lb.fail .tm, .lb.fail .p { color: var(--fail-text); }
+.lb .p { display: block; color: var(--dim); white-space: nowrap; }
+.lb.wait .tm { color: var(--wait-text); }
+.lb.fail .tm { color: var(--fail-text); }
 .lb.done .n b, .lb.stopped .n b { font-weight: 500; }
 .lb.done .tm, .lb.stopped .tm { color: var(--dim); }
 .tl { display: flex; gap: 10px; margin-top: 3px; overflow: hidden; color: var(--dim); }
