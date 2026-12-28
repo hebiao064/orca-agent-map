@@ -39,6 +39,15 @@ test('remembers steps and the plan after the note is gone', () => {
   assert.equal(a.eta, null)
 })
 
+test('forgets the estimate of a task it has handed in', () => {
+  const memory = {}
+  const raw = (over, state) => ({ ps: ps(row('lead'), row('a', state)), workers: [worker('a')], dispatches: new Map([['task-a', dispatch({ id: 'ctx-1', ...over })]]) })
+  assert.ok(buildSnapshot(raw({ progress_note: 'ETA 40m | tools: Python | One', progress_updated_at: '2026-01-01 11:58:00' }), memory, NOW).agents[1].eta)
+  // Straight on to something else, without the map ever seeing it rest.
+  const a = buildSnapshot(raw({ status: 'completed' }, { stateStartedAt: NOW + M }), memory, NOW + 2 * M).agents[1]
+  assert.deepEqual([a.state, a.eta, a.plan, a.steps, a.tools, a.start], ['busy', null, null, [], [], NOW + M])
+})
+
 test('never invents an estimate', () => {
   const [a] = buildSnapshot({ ps: ps(row('a', { lastAssistantMessage: 'This takes about 40 minutes.' })) }, {}, NOW).agents
   assert.equal(a.eta, null)

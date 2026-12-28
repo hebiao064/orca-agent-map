@@ -107,16 +107,20 @@ export function buildSnapshot(raw, memory, now) {
     seen.at = now
 
     // A settled dispatch no longer describes an agent that went back to work on something else.
-    const current = dispatch && (dispatch.status === 'dispatched' || state !== 'busy') ? dispatch : null
-    if (state === 'busy' && !current && seen.state !== 'busy' && seen.state !== 'wait') {
+    const active = state === 'busy' || state === 'wait'
+    const open = dispatch?.status === 'dispatched'
+    const current = dispatch && (open || !active) ? dispatch : null
+    // New work of its own: after a rest, or straight after handing in a dispatched task.
+    if (active && !current && (seen.dispatch !== null || (seen.state !== 'busy' && seen.state !== 'wait'))) {
       Object.assign(seen, { start: since, eta: null, plan: null, tools: [], used: [], steps: [], note: null })
     }
-    const start = timeOf(current?.dispatched_at) ?? seen.start ?? (state === 'busy' ? since : null)
+    const start = timeOf(current?.dispatched_at) ?? seen.start ?? (active ? since : null)
     if (seen.start !== start) {
       if (seen.start && start && start > seen.start) Object.assign(seen, { eta: null, plan: null, tools: [], used: [], steps: [], note: null })
       seen.start = start
     }
     seen.state = state
+    seen.dispatch = open ? dispatch.id ?? true : null
 
     const note = current?.progress_note ? redact(current.progress_note) : null
     if (note && note !== seen.note) {
