@@ -65,3 +65,20 @@ export const one = (lang, now) => ({ at: now, agents: demo(lang, now).agents.fil
 
 /** Everything has ended. */
 export const finished = (lang, now) => ({ at: now, agents: demo(lang, now).agents.filter(({ state }) => state === 'done') })
+
+/** No coordinator: you opened every agent yourself. */
+export function solo(lang, now) {
+  const { agents } = demo(lang, now)
+  return { at: now, agents: agents.filter(({ id }) => id !== 'lead').map((one) => ({ ...one, parent: null })) }
+}
+
+/** An agent you opened is the only one waiting for you. */
+export function urgent(lang, now) {
+  const { agents } = demo(lang, now)
+  return {
+    at: now,
+    agents: agents.map((one) =>
+      one.id === 'pay' ? { ...one, state: 'busy', since: one.start } : one.id === 'trip' ? { ...one, state: 'wait', since: now - 3 * M, say: NAMES[lang].ask, tool: null } : one
+    )
+  }
+}

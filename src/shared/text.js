@@ -35,7 +35,6 @@ const capital = (s) => s[0].toUpperCase() + s.slice(1)
 const zh = {
   lang: 'zh-CN',
   time: zhTime,
-  you: '你',
   now: '现在',
   map: 'Agent 地图',
   tool: (t) => TOOLS.zh[t] ?? t,
@@ -83,7 +82,6 @@ const zh = {
 const en = {
   lang: 'en',
   time: enTime,
-  you: 'You',
   now: 'Now',
   map: 'Agent map',
   tool: (t) => TOOLS.en[t] ?? t,

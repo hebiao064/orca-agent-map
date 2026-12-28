@@ -2,7 +2,7 @@ import { assert, test } from 'orca/testing'
 import { textFor } from '../src/shared/text.js'
 import { countAgents, layout } from '../src/panel/layout.js'
 import { colourPicker, drawCard, drawMap } from '../src/panel/map.js'
-import { agent, crowd, demo, finished, one as single } from './fixture.js'
+import { agent, crowd, demo, finished, one as single, solo, urgent } from './fixture.js'
 
 const NOW = 1_800_000_000_000
 const draw = (snapshot, width, lang, selected) => {
@@ -11,7 +11,7 @@ const draw = (snapshot, width, lang, selected) => {
 }
 
 test('rows never overlap and stay on the map', () => {
-  for (const make of [demo, crowd, single, finished]) {
+  for (const make of [demo, crowd, single, finished, solo, urgent]) {
     for (const width of [220, 280, 390, 560, 800, 1200]) {
       const { rows, height, stations } = layout(make('zh', NOW), width, { now: NOW })
       rows.forEach((row, i) => {
@@ -71,4 +71,40 @@ test('says when an agent gave no estimate, and never shows one', () => {
   assert.match(html, /没报预计时间/)
   assert.doesNotMatch(html, /还需约/)
   assert.match(draw(demo('zh', NOW), 280, 'zh').html, /已晚点 5 分钟/)
+})
+
+test('coordinators are the topmost start, and nothing stands for you', () => {
+  for (const width of [280, 800]) {
+    const { map, html } = draw(demo('zh', NOW), width, 'zh')
+    assert.ok(map.rows.every((row) => row.y > map.stations[0].y))
+    assert.equal(map.stations.length, 1)
+    assert.match(draw(crowd('zh', NOW), width, 'zh').html, /产品总管, 启动了 15 个 agent/)
+    assert.doesNotMatch(html, />你</)
+    assert.equal(draw(solo('zh', NOW), width, 'zh').map.stations.length, 0)
+  }
+  assert.doesNotMatch(drawCard(solo('zh', NOW).agents[0], solo('zh', NOW).agents, textFor('zh'), NOW, 'red'), /由谁启动/)
+  assert.match(drawCard(demo('zh', NOW).agents[1], demo('zh', NOW).agents, textFor('zh'), NOW, 'red'), /由谁启动<\/dt><dd>产品总管/)
+})
+
+test('an agent you opened starts on its own row, clear of every trunk', () => {
+  for (const make of [demo, crowd, urgent]) {
+    for (const width of [220, 280, 390, 720, 800]) {
+      const { rows, riverAt, gap } = layout(make('zh', NOW), width, { now: NOW })
+      for (const row of rows.filter(({ group }) => group === 'own')) {
+        assert.equal(row.top, undefined)
+        assert.ok(row.from < riverAt(row.y) - 10, `${width}: ${row.agent.id} has a line`)
+        for (const other of rows) {
+          if (other.top < row.y && other.y > row.y) assert.ok(row.from - other.x - (other.bend && other.bend.y < row.y ? other.bend.by : 0) > gap, `${width}: ${row.agent.id} touches ${other.agent.id}`)
+        }
+      }
+    }
+  }
+})
+
+test('busy and waiting agents come before finished ones, whoever started them', () => {
+  for (const make of [demo, urgent]) {
+    const states = layout(make('zh', NOW), 280, { now: NOW }).rows.map(({ agent }) => agent.state === 'done')
+    assert.deepEqual(states, [...states].sort())
+  }
+  assert.equal(layout(urgent('zh', NOW), 280, { now: NOW }).rows[0].agent.id, 'trip')
 })

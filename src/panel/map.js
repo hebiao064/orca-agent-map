@@ -95,22 +95,21 @@ function terminus(agent, x, y, colour) {
   return `<circle cx="${x}" cy="${y}" r="8" fill="var(--land)" stroke="var(--dim)" stroke-width="2"/><path d="M${x - 3} ${y}h6" class="mark" stroke="var(--dim)"/>`
 }
 
-function drawRow(m, row, trunk, colour, t, selected) {
+function drawRow(m, row, colour, t, selected) {
   const { S, now } = m
   const { agent, y } = row
   const half = m.flow / 2
   const river = m.riverAt(y)
-  const offset = (row.count - 1 - row.index) * trunk.gap - ((row.count - 1) * trunk.gap) / 2
-  const x = trunk.x + offset
-  const ch = S ? Math.min(m.chamfer, river - 14 - x) : m.chamfer
-  const bend = trunk.bend && row.index > trunk.bend.after ? trunk.bend : null
-  const by = bend?.by ?? 0
-  const points = [[x, trunk.y]]
-  if (bend) points.push([x, bend.y - offset * 0.414], [x + by, bend.y + by - offset * 0.414])
-  const from = x + by + ch
+  const { from } = row
   const over = ended(agent.state)
   const end = over ? (S ? river - 12 : Math.max(from + 60, river - half - 14 - feel(now - agent.since) * 60)) : river
-  points.push([x + by, y - ch], [from, y], [end, y])
+  const points = [[from, y], [end, y]]
+  if (row.top !== undefined) {
+    // Down the coordinator's trunk, then off to the right.
+    const by = row.bend?.by ?? 0
+    const slant = (row.x - m.edge) * 0.414
+    points.unshift([row.x, row.top], ...(row.bend ? [[row.x, row.bend.y - slant], [row.x + by, row.bend.y + by - slant]] : []), [row.x + by, y - row.chamfer])
+  }
   const path = rounded(points, S ? 9 : 20)
 
   const late = isLate(agent, now)
@@ -118,13 +117,13 @@ function drawRow(m, row, trunk, colour, t, selected) {
   const stop = river + half + length
   let art = line(path, 'var(--land)', m.stroke + m.casing)
   if (length) art += line(`M${river} ${y}H${stop}`, soft(colour, 34), m.stroke) + `<circle class="st" cx="${stop}" cy="${y}" r="${S ? 5 : 6.5}" style="stroke:${colour}" stroke-width="2.5"/>`
-  else if (!over) art += line(`M${river + (S ? 17 : 22)} ${y}h${S ? 24 : 84}`, late ? 'var(--wait)' : soft(colour, 60), S ? 3 : 5, `1 ${S ? 8 : 10}`)
+  else if (!over) art += line(`M${river + (S ? 17 : 22)} ${y}h${S ? 32 : 84}`, late ? 'var(--wait)' : soft(colour, 60), S ? 3 : 5, `1 ${S ? 8 : 10}`)
   // An agent that gave no estimate says so, instead of getting a guessed one.
-  if (agent.state === 'busy' && agent.eta === null) art += `<text x="${river + (S ? 50 : 118)}" y="${y + 4}">${t.unreported}</text>`
+  if (agent.state === 'busy' && agent.eta === null) art += `<text x="${river + (S ? 58 : 118)}" y="${y + 4}">${t.unreported}</text>`
   let labels = ''
 
   if (row.subs.length) {
-    const vx = S ? from - 1 : from + (river - from) * 0.5
+    const vx = S ? Math.min(from - 1 + (row.top === undefined ? 8 : 0), river - 9) : from + (river - from) * 0.5
     const c = S ? 7 : 18
     for (const sub of row.subs) {
       const subLate = sub.eta !== null && sub.eta < now
@@ -186,51 +185,39 @@ function drawRow(m, row, trunk, colour, t, selected) {
   return { art: `<g class="g ${on ? 'on' : ''}">${art}</g>`, labels }
 }
 
-function station(m, x, y, count, gap, wait) {
-  const w = Math.max(m.S ? 14 : 20, (count - 1) * gap + (m.S ? 14 : 20))
-  const h = m.S ? 14 : 20
-  return `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${wait ? 'var(--wait)' : 'var(--land)'}" stroke="${wait ? 'var(--wait)' : 'var(--ink)'}" stroke-width="${m.S ? 2 : 2.5}"/>`
+function station(m, { left, x, y, hub }) {
+  const w = (x - left) * 2
+  const h = m.pad
+  const wait = hub.state === 'wait'
+  return `<rect x="${left}" y="${y - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${wait ? 'var(--wait)' : 'var(--land)'}" stroke="${wait ? 'var(--wait)' : 'var(--ink)'}" stroke-width="${m.S ? 2 : 2.5}"/>`
 }
 
 export function drawMap(m, t, colours, selected) {
-  const link = m.S ? 2 : 2.5
   let art = ''
-  let labels = ''
-  const you = { x: m.youX, y: m.hubY, gap: m.youGap }
-  const draw = (row, trunk) => {
-    const drawn = drawRow(m, row, trunk, colours(row.agent.id), t, selected)
-    art += drawn.art
-    labels = drawn.labels + labels
-  }
+  // Labels go in reading order, whatever is drawn on top, so the keyboard follows the map downwards.
+  const labels = []
   // Drawn last to first, so the line that leaves the trunk first lies on top.
   for (const row of [...m.rows].reverse()) {
-    const at = m.stations.find(({ hub }) => hub.id === row.group)
-    draw(row, at ? { x: at.x, y: at.y, gap: m.gap, bend: at.bend } : you)
+    const drawn = drawRow(m, row, colours(row.agent.id), t, selected)
+    art += drawn.art
+    labels.push({ y: row.y, html: drawn.labels })
   }
-  let hubs = ''
-  let hubLabels = ''
-  m.stations.forEach((at, i) => {
-    const offset = i === 0 ? 0 : (m.trunk - i) * m.youGap - ((m.trunk - 1) * m.youGap) / 2
-    const x = m.youX + offset
-    const c = m.S ? 10 : 24
-    hubs += i === 0
-      ? `<path class="ln" d="M${m.youX} ${m.hubY}H${at.x}" stroke="var(--ink)" stroke-width="${link}"/>`
-      : `<path class="ln" d="${rounded([[x, m.hubY], [x, at.y - c], [x + c, at.y], [at.x, at.y]], m.S ? 8 : 14)}" stroke="var(--ink)" stroke-width="${link}"/>`
-  })
-  hubs += station(m, m.youX, m.hubY, Math.max(1, m.trunk), m.youGap)
   for (const at of m.stations) {
-    hubs += station(m, at.x, at.y, at.count, m.gap, at.hub.state === 'wait')
-    const s = m.S ? { left: 32, width: m.W - 40 } : { left: at.x - 90, width: 180 }
+    art += station(m, at)
     const top = at.y - (m.S ? 29 : 35)
+    const width = m.S ? m.W - at.left - 8 : m.river - m.flow / 2 - at.left - 10
     const wait = at.hub.state === 'wait' ? `<span class="tm late">${t.waiting(m.now - at.hub.since)}</span>` : ''
-    hubLabels += `<button type="button" class="lb hub ${selected === at.hub.id ? 'on' : ''}" data-id="${esc(at.hub.id)}" aria-expanded="${selected === at.hub.id}" aria-label="${esc(`${at.hub.name}, ${t.dispatched(at.count)}${at.hub.state === 'wait' ? `, ${t.waiting(m.now - at.hub.since)}` : ''}`)}" style="left:${s.left}px;top:${top}px;width:${s.width}px"><b title="${esc(at.hub.name)}">${esc(at.hub.name)}</b>${wait}</button>`
+    labels.push({
+      y: at.y,
+      html: `<button type="button" class="lb hub ${selected === at.hub.id ? 'on' : ''}" data-id="${esc(at.hub.id)}" aria-expanded="${selected === at.hub.id}" aria-label="${esc(`${at.hub.name}, ${t.dispatched(at.total)}${at.hub.state === 'wait' ? `, ${t.waiting(m.now - at.hub.since)}` : ''}`)}" style="left:${at.left}px;top:${top}px;width:${width}px"><b title="${esc(at.hub.name)}">${esc(at.hub.name)}</b>${wait}</button>`
+    })
   }
-  const youName = `<text class="you" x="${m.youX}" y="${m.hubY - (m.S ? 14 : 20)}" text-anchor="middle">${t.you}</text>`
   for (const one of m.folds) {
-    const left = m.S ? m.flow / 2 + m.riverAt(one.y) + 10 : m.riverAt(one.y) - m.flow / 2 - 190
-    labels += `<button type="button" class="lb more" data-fold="${esc(one.key)}" aria-expanded="${one.open}" style="left:${m.S ? left : Math.max(150, left)}px;top:${one.y}px">${one.open ? t.less : t.more(one.count)}</button>`
+    const left = one.left ?? m.flow / 2 + m.riverAt(one.y) + 10
+    labels.push({ y: one.y, html: `<button type="button" class="lb more" data-fold="${esc(one.key)}" aria-expanded="${one.open}" style="left:${left}px;top:${one.y}px">${one.open ? t.less : t.more(one.count)}</button>` })
   }
-  return `<svg class="m" width="${m.W}" height="${m.height}" viewBox="0 0 ${m.W} ${m.height}" aria-hidden="true">${background(m, t)}${art}${hubs}${youName}</svg>${hubLabels}${labels}`
+  labels.sort((a, b) => a.y - b.y)
+  return `<svg class="m" width="${m.W}" height="${m.height}" viewBox="0 0 ${m.W} ${m.height}" aria-hidden="true">${background(m, t)}${art}</svg>${labels.map(({ html }) => html).join('')}`
 }
 
 export function drawCard(agent, all, t, now, colour) {
@@ -245,5 +232,5 @@ export function drawCard(agent, all, t, now, colour) {
   return `<h2><span>${esc(agent.name)}</span><button type="button" class="plain" data-close>${t.close}</button></h2>
 <p class="when ${agent.state}${isLate(agent, now) ? ' wait' : ''}">${timeText(agent, t, now)}</p>
 ${agent.say || steps.length ? `<ol style="--c:${colour}">${steps.map((text) => `<li>${esc(text)}</li>`).join('')}${agent.say ? `<li class="last">${esc(agent.say)}</li>` : ''}</ol>` : ''}
-<dl>${row(t.task, agent.task && agent.task !== agent.name ? esc(agent.task) : '')}${started ? row(t.map, t.dispatched(started)) : ''}${row(t.timing, timing.join(t.lang === 'en' ? ', ' : '，'))}${row(t.tools, agent.tools.map((tool) => esc(tool === agent.tool ? t.using(t.tool(tool)) : t.tool(tool))).join(t.lang === 'en' ? ', ' : '、'))}${row(t.where, esc(agent.workspace))}${row(t.type, esc(`${agent.kind ? agent.kind[0].toUpperCase() + agent.kind.slice(1) : 'Agent'} ${agent.chat ? t.chat : t.terminal}`))}${row(t.by, esc(parent ? parent.name : t.you))}</dl>`
+<dl>${row(t.task, agent.task && agent.task !== agent.name ? esc(agent.task) : '')}${started ? row(t.map, t.dispatched(started)) : ''}${row(t.timing, timing.join(t.lang === 'en' ? ', ' : '，'))}${row(t.tools, agent.tools.map((tool) => esc(tool === agent.tool ? t.using(t.tool(tool)) : t.tool(tool))).join(t.lang === 'en' ? ', ' : '、'))}${row(t.where, esc(agent.workspace))}${row(t.type, esc(`${agent.kind ? agent.kind[0].toUpperCase() + agent.kind.slice(1) : 'Agent'} ${agent.chat ? t.chat : t.terminal}`))}${row(t.by, parent && esc(parent.name))}</dl>`
 }

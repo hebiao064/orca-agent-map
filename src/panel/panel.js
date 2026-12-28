@@ -27,7 +27,7 @@ function header(t, now) {
 }
 
 function blank(title, hint, action = '') {
-  return `<div class="blank"><svg width="150" height="64" viewBox="0 0 150 64" fill="none" aria-hidden="true"><path d="M92 -4h22v72H92z" fill="var(--water)"/><path d="M24 20v10q0 14 14 14h96" stroke="var(--dim)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9"/><circle cx="24" cy="12" r="8" fill="var(--land)" stroke="var(--ink)" stroke-width="2.5"/></svg><b>${title}</b>${hint ? `<span>${hint}</span>` : ''}${action}</div>`
+  return `<div class="blank"><svg width="150" height="64" viewBox="0 0 150 64" fill="none" aria-hidden="true"><path d="M92 -4h22v72H92z" fill="var(--water)"/><path d="M24 32h110" stroke="var(--dim)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9"/></svg><b>${title}</b>${hint ? `<span>${hint}</span>` : ''}${action}</div>`
 }
 
 function footer(t) {
