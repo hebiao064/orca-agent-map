@@ -27,6 +27,8 @@ test('names the tool a call uses', () => {
   assert.deepEqual(parseReport('ETA 5m | tools: Grok, Codex CLI').tools, ['grok', 'codex'])
   assert.equal(toolFromCall('mcp__claude-in-chrome__navigate', ''), 'chrome')
   assert.equal(toolFromCall('Read', 'a.png'), 'image')
+  assert.equal(toolFromCall('image_genimagegen', ''), 'draw')
+  assert.deepEqual(parseReport('ETA 5m | tools: gh, git, image_gen, screenshots').tools, ['git', 'draw', 'image'])
   assert.equal(toolFromCall(null), null)
 })
 

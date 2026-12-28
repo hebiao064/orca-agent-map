@@ -14,6 +14,8 @@ const ICONS = {
   read: '<path d="M4 2.5h5.5L12 5v8.5H4zM6 7.5h4M6 10h4"/>',
   shell: '<path d="M3 5l3 3-3 3M8 12h5"/>',
   image: '<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M3 11l3-3 5 5"/>',
+  draw: '<path d="M13.5 2.5L7.6 8.6M7.6 8.6c-2-.8-3.8.4-3.8 2.3 0 1.1-.6 1.9-1.6 2.3 3 .9 6.7 0 6.6-2.7 0-.9-.5-1.6-1.2-1.9z"/>',
+  git: '<circle cx="4.5" cy="3.8" r="1.8"/><circle cx="4.5" cy="12.2" r="1.8"/><circle cx="11.5" cy="5" r="1.8"/><path d="M4.5 5.6v4.8M11.5 6.8c0 2.6-4 1.8-6.2 3.9"/>',
   xcode: '<path d="M3 13l6.5-6.5M8 3.5L12.5 8 14 6.5 9.5 2z"/>',
   agents: '<circle cx="4" cy="4" r="2"/><circle cx="12" cy="12" r="2"/><path d="M4 6v3a3 3 0 0 0 3 3h3"/>',
   other: '<circle cx="8" cy="8" r="2.5"/>'

@@ -5,8 +5,8 @@ import { agentKey, agentName } from './agents.js'
 const MINUTE = 60_000
 
 const TOOLS = {
-  zh: { chrome: 'Chrome', search: '网页搜索', python: 'Python', xcode: 'Xcode', image: '查看图片', edit: '编辑文件', read: '阅读文件', shell: '终端', agents: 'Subagent' },
-  en: { chrome: 'Chrome', search: 'Web search', python: 'Python', xcode: 'Xcode', image: 'Images', edit: 'Edit files', read: 'Read files', shell: 'Terminal', agents: 'Subagents' }
+  zh: { chrome: 'Chrome', search: '网页搜索', python: 'Python', xcode: 'Xcode', image: '查看图片', draw: '生成图片', git: 'Git', edit: '编辑文件', read: '阅读文件', shell: '终端', agents: 'Subagent' },
+  en: { chrome: 'Chrome', search: 'Web search', python: 'Python', xcode: 'Xcode', image: 'View images', draw: 'Make images', git: 'Git', edit: 'Edit files', read: 'Read files', shell: 'Terminal', agents: 'Subagents' }
 }
 
 // An estimate is rough, so it never claims to the minute once it is long.

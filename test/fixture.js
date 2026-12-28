@@ -28,7 +28,7 @@ export function demo(lang, now) {
       agent('lead', { name: n.lead, chat: true, state: 'done', since: ago(4), start: ago(95), workspace: 'store-app' }),
       agent('pay', { ...lead, name: n.pay, kind: 'codex', state: 'wait', since: ago(12), start: ago(50), say: n.ask, tools: ['search', 'edit'], steps: [n.s1, n.payNow] }),
       agent('shop', {
-        ...lead, name: n.shop, since: ago(31), start: ago(31), eta: now + 38 * M, plan: 70 * M, say: n.shopNow, tool: 'edit', tools: ['edit', 'chrome', 'python'], steps: [n.s1, n.s2, n.shopNow],
+        ...lead, name: n.shop, since: ago(31), start: ago(31), eta: now + 38 * M, plan: 70 * M, say: n.shopNow, tool: 'edit', tools: ['edit', 'chrome', 'git'], steps: [n.s1, n.s2, n.shopNow],
         subs: [
           { id: 'x1', name: n.sub1, wait: false, start: ago(3), eta: now + 5 * M, tool: 'search' },
           { id: 'x2', name: n.sub2, wait: false, start: ago(6), eta: null, tool: 'edit' }
@@ -38,7 +38,7 @@ export function demo(lang, now) {
       agent('ship', { ...lead, name: n.ship, kind: 'codex', state: 'fail', since: ago(9), start: ago(30), say: n.shipNow }),
       agent('copy', { ...lead, name: n.copy, state: 'done', since: ago(26), start: ago(61), plan: 30 * M, say: '' }),
       agent('icon', { ...lead, name: n.icon, kind: 'gemini', state: 'done', since: ago(70), start: ago(88), say: '' }),
-      agent('trip', { name: n.trip, kind: 'grok', chat: true, since: ago(8), start: ago(8), say: n.tripNow, tool: 'chrome', tools: ['chrome', 'search'], workspace: 'personal' }),
+      agent('trip', { name: n.trip, kind: 'grok', chat: true, since: ago(8), start: ago(8), say: n.tripNow, tool: 'chrome', tools: ['chrome', 'search', 'draw'], workspace: 'personal' }),
       agent('blog', { name: n.blog, chat: true, state: 'done', since: ago(180), start: ago(195), workspace: 'personal' })
     ]
   }

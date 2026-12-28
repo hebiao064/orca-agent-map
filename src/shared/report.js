@@ -20,11 +20,13 @@ const ALIASES = [
   ['search', /search|web|搜索|上网|internet/i],
   ['python', /python|\bpy\b/i],
   ['xcode', /xcode|simulator|模拟器|\bswift\b/i],
+  ['draw', /image_?gen|(generate|make|create) images?|\bdraw\b|生成图片|生图|画图/i],
   ['image', /image|photo|screenshot|图片|截图/i],
   ['edit', /edit|write|编辑|改文件|写文件|改代码/i],
   ['read', /read|阅读|读文件/i],
   ['shell', /terminal|shell|bash|终端|命令/i],
   ['agents', /sub-?agent/i],
+  ['git', /^(git|gh|github)\b/i],
   ['codex', /^codex\b/i],
   ['claude', /^claude\b/i],
   ['grok', /^grok\b/i],
@@ -75,6 +77,7 @@ export function toolFromCall(name, input) {
   const args = String(input ?? '')
   if (/chrome|browser|playwright/i.test(tool)) return 'chrome'
   if (/web_?-?(search|fetch)/i.test(tool)) return 'search'
+  if (/image_?gen|generate_?image/i.test(tool)) return 'draw'
   if (/view_?image/i.test(tool) || (/^read$/i.test(tool) && /\.(png|jpe?g|gif|webp|heic)\b/i.test(args))) return 'image'
   if (/^(bash|shell|exec|local_shell|exec_command|run_command|unified_exec)/i.test(tool)) {
     // Another agent run from the terminal, only where a command can start: paths mention these names too.
