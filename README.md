@@ -4,7 +4,9 @@
 
 Agent Map puts a transit map in Orca’s right sidebar. When several agents are running, look for the orange question mark. It tells you who’s waiting for an answer without opening every chat.
 
-<img src="design/preview.png" width="620" alt="Example map with fictional agents. Payment flow is waiting for a decision, Package the release failed, and Store home page has two subagents.">
+<p>
+  <img src="design/preview.png" width="620" alt="Example map with fictional agents. Payment flow is waiting for a decision, Package the release failed, and Store home page has two subagents.">
+</p>
 
 In this example, **Payment flow** has been waiting 12 minutes for someone to pick a payment method. Follow the blue line back to **Product lead** to see who assigned it. The logo tells you which agent is running the job.
 
