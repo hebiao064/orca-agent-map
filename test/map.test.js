@@ -1,8 +1,8 @@
 import { assert, test } from 'orca/testing'
 import { textFor } from '../src/shared/text.js'
-import { countAgents, layout } from '../src/panel/layout.js'
+import { countAgents, layout, splitByPlace } from '../src/panel/layout.js'
 import { colourPicker, drawCard, drawMap } from '../src/panel/map.js'
-import { agent, crowd, demo, finished, one as single, solo, urgent } from './fixture.js'
+import { agent, atHome, atStore, crowd, demo, finished, nowhere, one as single, solo, urgent } from './fixture.js'
 
 const NOW = 1_800_000_000_000
 const draw = (snapshot, width, lang, selected) => {
@@ -135,4 +135,16 @@ test('says which agent each one is', () => {
   // An unknown or hostile id can only ever become text.
   assert.doesNotMatch(draw({ at: NOW, agents: [agent('a', { kind: '<img src=x>', since: NOW })] }, 280, 'en').html, /<img/)
   assert.doesNotMatch(draw({ at: NOW, agents: [agent('a', { kind: 'constructor', since: NOW }), agent('b', { kind: null, since: NOW })] }, 280, 'en').html, /undefined|native code/)
+})
+
+test('shows the team of the workspace on screen, wherever its agents work', () => {
+  const ids = (agents) => agents.map((one) => one.id).sort()
+  const { here, elsewhere } = splitByPlace(atHome('zh', NOW).agents)
+  assert.deepEqual(ids(here), ['blog', 'trip'])
+  assert.equal(here.length + elsewhere.length, demo('zh', NOW).agents.length)
+  assert.deepEqual(ids(splitByPlace(atStore('zh', NOW).agents).elsewhere), ['blog', 'trip'])
+  assert.deepEqual(splitByPlace(nowhere('zh', NOW).agents).here, [])
+  // A dispatched agent in a workspace of its own still belongs to its coordinator's team.
+  const team = [agent('boss'), agent('a', { parent: 'boss', here: true }), agent('b', { parent: 'boss' }), agent('c')]
+  assert.deepEqual(ids(splitByPlace(team).here), ['a', 'b', 'boss'])
 })

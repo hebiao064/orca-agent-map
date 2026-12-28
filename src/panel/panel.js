@@ -1,15 +1,17 @@
 import { textFor } from '../shared/text.js'
-import { NARROW, countAgents, layout } from './layout.js'
+import { NARROW, countAgents, layout, splitByPlace } from './layout.js'
 import { colourPicker, drawCard, drawMap, esc } from './map.js'
 
-// One read runs one or two short orca commands, so these set what the open panel costs.
-const REFRESH = 20_000
-const AT_MOST = 5_000
+// One read is usually one short orca command, so these set what the open panel costs.
+// Orca does not tell the panel when you switch workspaces, so it looks every few seconds.
+const REFRESH = 3_000
+const AT_MOST = 2_000
 const app = document.getElementById('app')
 const live = document.getElementById('live')
 const pickColours = colourPicker()
 
 let language = 'auto'
+let scope = 'workspace'
 let snapshot = null
 let failing = false
 let selected = null
@@ -19,11 +21,26 @@ const open = new Set()
 
 const text = () => textFor(language, orca.locale)
 
-function header(t, now) {
-  const c = countAgents(snapshot.agents, now)
+/** The agents to draw, and those left out because they work elsewhere. */
+function inView() {
+  const { agents, focused } = snapshot
+  if (!focused) return { shown: agents, others: [] }
+  const { here, elsewhere } = splitByPlace(agents)
+  return scope === 'all' ? { shown: agents, others: [], whole: elsewhere.length > 0 } : { shown: here, others: elsewhere }
+}
+
+function scopeLink(t, now, { others, whole }, look = 'scope') {
+  if (whole) return `<button type="button" class="${look}" id="scope" data-scope="workspace">${t.hereOnly}</button>`
+  if (!others.length) return ''
+  const c = countAgents(others, now)
+  return `<button type="button" class="${look}${c.wait ? ' late' : ''}" id="scope" data-scope="all">${t.elsewhere(c)}</button>`
+}
+
+function header(t, now, view) {
+  const c = countAgents(view.shown, now)
   const notes = [c.latest ? t.latest(c.latest) : '', c.late ? `<span class="late">${t.overCount(c.late)}</span>` : ''].filter(Boolean)
   const stale = failing ? `<p class="late">${t.stale(now - snapshot.at)} <button type="button" class="plain" data-retry>${t.retry}</button></p>` : ''
-  return `<header class="head"><h1>${t.title(c)}</h1>${stale || (notes.length ? `<p>${notes.join(t.lang === 'en' ? ', ' : '，')}</p>` : '')}</header>`
+  return `<header class="head"><h1>${t.title(c)}</h1>${stale || (notes.length ? `<p>${notes.join(t.lang === 'en' ? ', ' : '，')}</p>` : '')}${scopeLink(t, now, view)}</header>`
 }
 
 function blank(title, hint, action = '') {
@@ -47,14 +64,16 @@ function render() {
   let card = null
   if (!snapshot) html = failing ? blank(t.unreadable, '', `<button type="button" class="go" data-retry>${t.retry}</button>`) : `<div class="blank" role="status">${t.loading}</div>`
   else if (!snapshot.agents.length) html = blank(t.empty, t.emptyHint)
+  else if (!inView().shown.length) html = blank(t.emptyHere, '', scopeLink(t, now, inView(), 'go'))
   else {
+    const view = inView()
     // The river runs to the bottom of the panel even when there are few lines.
-    const fill = document.documentElement.clientHeight - (width < NARROW ? 124 : 44)
-    const map = layout(snapshot, width, { now, open, fill })
-    const colours = pickColours(snapshot.agents.map((agent) => agent.id))
-    card = snapshot.agents.find((agent) => agent.id === selected) ?? null
+    const fill = document.documentElement.clientHeight - (width < NARROW ? (view.others.length || view.whole ? 126 : 104) : 44)
+    const map = layout({ ...snapshot, agents: view.shown }, width, { now, open, fill })
+    const colours = pickColours(view.shown.map((agent) => agent.id))
+    card = view.shown.find((agent) => agent.id === selected) ?? null
     if (!card) selected = null
-    html = `${header(t, now)}<main class="map" aria-label="${t.map}" style="height:${map.height}px">${drawMap(map, t, colours, selected)}${card ? `<section class="card" aria-label="${esc(card.name)}">${drawCard(card, snapshot.agents, t, now, colours(card.id))}</section>` : ''}</main>`
+    html = `${header(t, now, view)}<main class="map" aria-label="${t.map}" style="height:${map.height}px">${drawMap(map, t, colours, selected)}${card ? `<section class="card" aria-label="${esc(card.name)}">${drawCard(card, snapshot.agents, t, now, colours(card.id))}</section>` : ''}</main>`
     if (card) app.dataset.place = JSON.stringify(placeOf(map, card))
   }
   html += footer(t)
@@ -142,6 +161,12 @@ app.addEventListener('click', (event) => {
   if (at('[data-retry]')) return void refresh()
   if (at('[data-close]')) return void close()
   if (at('.card') || at('.foot')) return
+  const scoped = at('[data-scope]')
+  if (scoped) {
+    scope = scoped.dataset.scope
+    render()
+    return void orca.settings.set('scope', scope).catch(() => {})
+  }
   const folded = at('[data-fold]')
   if (folded) {
     const key = folded.dataset.fold
@@ -168,11 +193,12 @@ app.addEventListener('change', (event) => {
   orca.settings.set('language', language).catch(() => {})
 })
 
-async function readLanguage() {
-  language = (await orca.settings.get('language').catch(() => null)) ?? 'auto'
+async function readSettings() {
+  const read = (key) => orca.settings.get(key).catch(() => null)
+  ;[language, scope] = [(await read('language')) ?? 'auto', (await read('scope')) ?? 'workspace']
   render()
 }
-orca.settings.onDidChange(readLanguage)
+orca.settings.onDidChange(readSettings)
 orca.on('agent.status.changed', refreshSoon)
 orca.on('theme', () => render())
 document.addEventListener('visibilitychange', () => document.hidden || refreshSoon())
@@ -180,5 +206,5 @@ new ResizeObserver(() => render()).observe(document.documentElement)
 // Keeps "3 minutes" honest between reads.
 setInterval(render, 20_000)
 
-await readLanguage()
+await readSettings()
 await refresh()

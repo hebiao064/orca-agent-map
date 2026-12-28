@@ -141,3 +141,12 @@ test('loads in a plugin worker', async () => {
   assert.deepEqual(worker.refusals, [])
   await worker.deactivate()
 })
+
+test('knows which workspace is on screen', () => {
+  const at = (isActive) => buildSnapshot({ ps: { worktrees: [{ ...ps(row('a')).worktrees[0], isActive }, { worktreeId: 'w2', displayName: 'other', agents: [row('b')] }] } }, {}, NOW)
+  assert.deepEqual(at(true).agents.map((agent) => agent.here), [true, false])
+  assert.equal(at(true).focused, true)
+  assert.equal(at(false).focused, false)
+  // One with no agents still counts, so its map says there are none.
+  assert.equal(buildSnapshot({ ps: { worktrees: [{ worktreeId: 'w', isActive: true, agents: [] }] } }, {}, NOW).focused, true)
+})

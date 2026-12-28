@@ -15,18 +15,30 @@ function order(a, b, now) {
   return RANK[a.state] - RANK[b.state] || isLate(b, now) - isLate(a, now) || (ended(a.state) ? b.since - a.since : (a.start ?? a.since) - (b.start ?? b.since))
 }
 
+/** Finds who an agent's chain of starters begins with. */
+const topFinder = (byId) => (agent) => {
+  const seen = new Set()
+  let at = agent
+  while (at.parent && byId.has(at.parent) && !seen.has(at.id)) {
+    seen.add(at.id)
+    at = byId.get(at.parent)
+  }
+  return at
+}
+const idMap = (agents) => new Map(agents.map((agent) => [agent.id, agent]))
+
+/** The agents of the workspace on screen with everyone in their teams, and the rest. */
+export function splitByPlace(agents) {
+  const topOf = topFinder(idMap(agents))
+  const teams = new Set(agents.filter((agent) => agent.here).map(topOf))
+  const here = agents.filter((agent) => teams.has(topOf(agent)))
+  return { here, elsewhere: agents.filter((agent) => !here.includes(agent)) }
+}
+
 /** Groups agents under whoever started them: each starter is a station, each agent a line. The rest are yours. */
 export function groupAgents(agents) {
-  const byId = new Map(agents.map((agent) => [agent.id, agent]))
-  const topOf = (agent) => {
-    const seen = new Set()
-    let at = agent
-    while (at.parent && byId.has(at.parent) && !seen.has(at.id)) {
-      seen.add(at.id)
-      at = byId.get(at.parent)
-    }
-    return at
-  }
+  const byId = idMap(agents)
+  const topOf = topFinder(byId)
   const hubs = new Map()
   const own = []
   for (const agent of agents) {

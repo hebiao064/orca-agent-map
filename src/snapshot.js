@@ -168,6 +168,7 @@ export function buildSnapshot(raw, memory, now) {
       plan: seen.plan ?? null,
       parent: parentId !== id && ids.has(parentId) ? parentId : null,
       workspace: redact(workspace.displayName || workspace.repo),
+      here: workspace.isActive === true,
       task: agent.taskTitle ? redact(agent.taskTitle).slice(0, 160) : null,
       say: (state === 'busy' && steps.at(-1)?.text) || (state === 'fail' && failureOf(dispatch)) || firstLine(agent.lastAssistantMessage),
       tool,
@@ -191,7 +192,8 @@ export function buildSnapshot(raw, memory, now) {
   })
 
   for (const [id, seen] of Object.entries(memory)) if (now - (seen.at ?? 0) > KEEP) delete memory[id]
-  return { at: now, agents }
+  // Orca marks the workspace on screen, whether or not an agent runs in it.
+  return { at: now, focused: (raw.ps?.worktrees ?? []).some((workspace) => workspace.isActive === true), agents }
 }
 
 function learn(seen, report, at, start) {

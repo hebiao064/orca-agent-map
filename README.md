@@ -5,6 +5,8 @@ now, which tools it uses, and roughly how long is left. 中文说明在后半部
 
 ![The map with made-up agents](design/preview.png)
 
+- It shows the workspace on screen: its agents and everyone in their teams, wherever they work. The line at the
+  top says what is going on in other workspaces, in orange when an agent there waits for you; click it to see all.
 - Each coordinator is a station and each agent it started is a line from it. An agent you opened
   yourself is a short line of its own. Subagents are thin branches.
 - Waiting, failed, late and busy agents come first, whoever started them. Your own finished agents fold into one row beside a coordinator's work.
@@ -49,8 +51,9 @@ The worker runs three commands, all of which only read: `orca worktree ps`, `orc
 worker-list` and `orca orchestration dispatch-show`.
 
 - Nothing is read while the panel is closed or hidden.
-- Open, it reads every 20 seconds, and after a status change at most every 5 seconds. The worker
-  list is read once a minute or when a state changes, and running tasks' notes every 20 seconds.
+- Open, it runs `orca worktree ps` every 3 seconds, which is also how it notices that you switched
+  workspaces. After a status change it reads sooner, at most every 2 seconds. The worker list is read once a
+  minute or when a state changes, and running tasks' notes every 20 seconds.
 - One command takes about 0.1 seconds, 0.02 seconds of processor time and 50 MB while it runs. At
   most three run at once.
 - Nothing leaves the computer. Text that looks like a key, password, email, web address or server
@@ -82,6 +85,7 @@ Agent logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT L
 
 右侧栏里的 agent 地铁图：谁派了谁、各自在做什么、在用什么工具、大概还要多久。
 
+- 只画当前工作区：里面的 agent，加上和它们同一个团队的，不管在哪个工作区干活。顶部那一行说明其他工作区的情况，有 agent 在等你时变成橙色；点一下看全部。
 - 总管是车站，它派出的每个 agent 是从车站出来的一条线；你自己开的 agent 是单独的短线。subagent 是细支线。
 - 等你回复、失败、晚点和正在忙的排在前面，不管是谁派的。有总管时，你自己开的、已经结束的收成一行，点开再看。
 - 河是"现在"，河右边的线是剩余时间。越久越长，但不严格按比例。
