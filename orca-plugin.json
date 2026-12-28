@@ -1,0 +1,30 @@
+{
+  "manifestVersion": 2,
+  "id": "agent-map",
+  "name": "Agent Map",
+  "version": "0.1.0",
+  "description": "A transit map of your agents: who started whom, what each is doing now, and roughly how long is left.",
+  "engines": { "orca": ">=1.4.246" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.js",
+  "contributes": {
+    "panels": [{ "id": "map", "title": "Agent Map", "icon": "activity", "entry": "src/panel/index.html" }],
+    "settings": [
+      {
+        "key": "language",
+        "title": "Language / 语言",
+        "description": "Auto follows Orca's language. 自动：跟随 Orca 的界面语言。",
+        "type": "string",
+        "default": "auto",
+        "enum": ["auto", "zh", "en"],
+        "enumLabels": ["Auto / 自动", "中文", "English"]
+      }
+    ]
+  },
+  "capabilities": [
+    { "kind": "agent:read" },
+    { "kind": "storage:own" },
+    { "kind": "settings:own" }
+  ]
+}

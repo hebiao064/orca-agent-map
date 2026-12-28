@@ -1,0 +1,134 @@
+import { assert, mockHost, mountWorker, test } from 'orca/testing'
+import { buildSnapshot } from '../src/snapshot.js'
+import * as plugin from '../src/worker.js'
+
+const { createReader } = plugin
+const NOW = Date.parse('2026-01-01T12:00:00Z')
+const M = 60_000
+const row = (id, over = {}) => ({ paneKey: `pane-${id}`, orcaSessionId: id, address: `orca_session_id:${id}`, state: 'working', stateStartedAt: NOW - 10 * M, conversationName: id, agentType: 'claude', ...over })
+const ps = (...agents) => ({ worktrees: [{ worktreeId: 'w1', displayName: 'demo', path: '/demo', agents }] })
+const worker = (id) => ({ taskId: `task-${id}`, resource: { endpointIncarnation: `structured:${id}` } })
+const dispatch = (over = {}) => ({ status: 'dispatched', dispatched_at: '2026-01-01 11:30:00', creator_orca_session_id: 'lead', ...over })
+
+test('reads states', () => {
+  const states = buildSnapshot({
+    ps: ps(row('a'), row('b', { state: 'blocked' }), row('c', { state: 'waiting' }), row('d', { state: 'done' }), row('e', { state: 'done', mainAgent: { outcome: 'failure' } }), row('f', { state: 'done', interrupted: true }))
+  }, {}, NOW).agents.map((agent) => agent.state)
+  assert.deepEqual(states, ['busy', 'wait', 'wait', 'done', 'fail', 'stopped'])
+})
+
+test('finds the parent, start and estimate from the dispatch', () => {
+  const raw = { ps: ps(row('lead'), row('a')), workers: [worker('a')], dispatches: new Map([['task-a', dispatch({ progress_note: 'ETA 40m | tools: Python | Sorting', progress_updated_at: '2026-01-01 11:50:00' })]]) }
+  const a = buildSnapshot(raw, {}, NOW).agents[1]
+  assert.equal(a.parent, 'lead')
+  assert.equal(a.start, NOW - 30 * M)
+  assert.equal(a.eta, NOW + 30 * M)
+  assert.equal(a.plan, 60 * M)
+  assert.deepEqual(a.tools, ['python'])
+  assert.equal(a.say, 'Sorting')
+})
+
+test('remembers steps and the plan after the note is gone', () => {
+  const memory = {}
+  const raw = (over, state) => ({ ps: ps(row('lead'), row('a', state)), workers: [worker('a')], dispatches: new Map([['task-a', dispatch(over)]]) })
+  buildSnapshot(raw({ progress_note: 'ETA 40m | One', progress_updated_at: '2026-01-01 11:30:00' }), memory, NOW - 20 * M)
+  buildSnapshot(raw({ progress_note: 'ETA 10m | Two', progress_updated_at: '2026-01-01 11:55:00' }), memory, NOW - 5 * M)
+  const a = buildSnapshot(raw({ status: 'completed' }, { state: 'done', stateStartedAt: NOW }), memory, NOW).agents[1]
+  assert.deepEqual(a.steps, ['One', 'Two'])
+  assert.equal(a.plan, 40 * M)
+  assert.equal(a.eta, null)
+})
+
+test('never invents an estimate', () => {
+  const [a] = buildSnapshot({ ps: ps(row('a', { lastAssistantMessage: 'This takes about 40 minutes.' })) }, {}, NOW).agents
+  assert.equal(a.eta, null)
+  assert.equal(a.plan, null)
+})
+
+test('says why a dispatch failed', () => {
+  const last_failure = JSON.stringify({ subject: 'Worker failed', body: 'Worker x hit an error.\nError: Stopped by a safety check.\nMore.' })
+  const raw = { ps: ps(row('lead'), row('a', { state: 'done', lastAssistantMessage: 'Halfway there' })), workers: [worker('a')], dispatches: new Map([['task-a', dispatch({ status: 'failed', last_failure })]]) }
+  const a = buildSnapshot(raw, {}, NOW).agents[1]
+  assert.deepEqual([a.state, a.say], ['fail', 'Stopped by a safety check.'])
+})
+
+test('lists running subagents only', () => {
+  const children = [
+    { id: '1', kind: 'agent', state: 'working', description: '~5m Compare pages', firstObservedAt: NOW - 2 * M },
+    { id: '2', kind: 'shell', state: 'working' },
+    { id: '3', kind: 'agent', state: 'done' }
+  ]
+  const [a] = buildSnapshot({ ps: ps(row('a', { children })) }, {}, NOW).agents
+  assert.deepEqual(a.subs.map((sub) => [sub.name, sub.eta]), [['Compare pages', NOW + 3 * M]])
+})
+
+test('still draws agents when orchestration cannot be read', async () => {
+  const run = async (args) => {
+    if (args[0] === 'worktree') return ps(row('a'))
+    throw new Error('unavailable')
+  }
+  assert.equal((await createReader({ run, now: () => NOW }).read()).agents.length, 1)
+})
+
+test('runs only commands that read', async () => {
+  const ran = []
+  const run = async (args) => {
+    ran.push(args.slice(0, 2).join(' '))
+    if (args[0] === 'worktree') return ps(row('lead'), row('a'))
+    return args[1] === 'worker-list' ? { workers: [worker('a')] } : { dispatch: dispatch() }
+  }
+  const reader = createReader({ run, now: () => NOW })
+  await Promise.all([reader.read(), reader.read()])
+  assert.deepEqual(ran, ['worktree ps', 'orchestration worker-list', 'orchestration dispatch-show'])
+})
+
+test('takes an estimate from the workspace note of a lone agent', () => {
+  const clock = (ms) => new Date(ms).toTimeString().slice(0, 5)
+  const note = (at, ...agents) => {
+    const page = ps(...agents)
+    page.worktrees[0].comment = `预计 40 分钟 @${clock(at)} | 工具：Chrome、Python | 正在搭登录页`
+    return buildSnapshot({ ps: page }, {}, NOW).agents[0]
+  }
+  const a = note(NOW - 10 * M, row('a'))
+  assert.deepEqual([a.eta, a.tools, a.say], [NOW + 30 * M, ['chrome', 'python'], '正在搭登录页'])
+  assert.equal(note(NOW - 60 * M, row('a')).eta, null, 'written before this job began')
+  assert.equal(note(NOW - 10 * M, row('a'), row('b')).eta, null, 'could be from either agent')
+  assert.equal(note(NOW - 10 * M, row('a'), row('b', { state: 'done' })).eta, NOW + 30 * M)
+})
+
+test('an unknown parent leaves the agent with you', () => {
+  const raw = { ps: ps(row('a')), workers: [worker('a')], dispatches: new Map([['task-a', dispatch({ creator_orca_session_id: 'closed-long-ago' })]]) }
+  assert.equal(buildSnapshot(raw, {}, NOW).agents[0].parent, null)
+})
+
+test('a finished subagent disappears without a trace', () => {
+  const memory = {}
+  const child = { id: '1', kind: 'agent', state: 'working', description: 'Look around' }
+  assert.equal(buildSnapshot({ ps: ps(row('a', { children: [child] })) }, memory, NOW).agents[0].subs.length, 1)
+  assert.equal(buildSnapshot({ ps: ps(row('a', { children: [] })) }, memory, NOW + M).agents[0].subs.length, 0)
+})
+
+test('survives missing fields and unknown shapes', () => {
+  assert.deepEqual(buildSnapshot({ ps: null }, {}, NOW).agents, [])
+  assert.deepEqual(buildSnapshot({ ps: { worktrees: [{}] } }, {}, NOW).agents, [])
+  const [bare, odd] = buildSnapshot({
+    ps: ps({ paneKey: 'p1' }, { paneKey: 'p2', state: 'something-new', children: [{ kind: 'agent' }], stateStartedAt: null, toolName: 7, lastAssistantMessage: { text: 'x' } }),
+    workers: [{}, { resource: null }],
+    dispatches: new Map()
+  }, {}, NOW).agents
+  assert.equal(bare.name, 'agent')
+  assert.equal(odd.subs[0].name, 'subagent')
+})
+
+test('hides secrets in everything an agent wrote', () => {
+  const secret = 'ada@example.com sk-proj-abcdefghijklmnop1234 10.0.0.12:8080'
+  const memory = {}
+  const raw = { ps: ps(row('lead'), row('a', { conversationName: secret, taskTitle: secret, lastAssistantMessage: secret, children: [{ id: '1', kind: 'agent', state: 'working', description: secret }] })), workers: [worker('a')], dispatches: new Map([['task-a', dispatch({ progress_note: `ETA 5m | ${secret}` })]]) }
+  assert.doesNotMatch(JSON.stringify([buildSnapshot(raw, memory, NOW), memory]), /ada@|sk-proj|10\.0\.0/)
+})
+
+test('loads in a plugin worker', async () => {
+  const worker = await mountWorker(plugin, { host: mockHost() })
+  assert.deepEqual(worker.refusals, [])
+  await worker.deactivate()
+})

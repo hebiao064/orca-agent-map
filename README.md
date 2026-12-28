@@ -1,3 +1,76 @@
 # Agent Map
 
-Orca 插件：在右侧栏用一张图看清主 agent 和它派出去的 agent。
+A transit map of your Orca agents in the right sidebar: who started whom, what each one is doing
+now, which tools it uses, and roughly how long is left. 中文说明在后半部分。
+
+![The map with made-up agents](design/preview.png)
+
+- Each coordinator is a station and each agent is a line. Subagents are thin branches.
+- The river is now. The track beyond it is the time left; longer means longer, but not to scale.
+- Orange `?`: waiting for you. Red `×`: failed. Orange dots: late. Check mark: finished. Dash: stopped.
+- An agent that gave no estimate says **No estimate**. The map never guesses one.
+- Chinese and English. It follows Orca's language; change it at the bottom of the panel.
+
+## Report time and tools at the start
+
+One line, updated whenever the plan changes:
+
+```
+ETA 40m | tools: Chrome, Python | Building the login form
+```
+
+| Agent | Where the line goes |
+|---|---|
+| Dispatched by a coordinator | `orca orchestration task-update --note 'ETA 40m \| tools: Chrome, Python \| Building the login form'` |
+| Opened by you | `orca worktree set --worktree active --comment "ETA 40m @$(date +%H:%M) \| tools: Chrome, Python \| Building the login form"` |
+| Subagent | Start its description with the time: `~5m Compare home pages` |
+
+A workspace note needs the clock time, so that a leftover note is never taken for a new estimate. It
+counts only while a single agent you opened is working in that workspace.
+
+## What it reads, and what it costs
+
+The worker runs three commands, all of which only read: `orca worktree ps`, `orca orchestration
+worker-list` and `orca orchestration dispatch-show`.
+
+- Nothing is read while the panel is closed or hidden.
+- Open, it reads every 20 seconds, and after a status change at most every 5 seconds. The worker
+  list is read once a minute or when a state changes, and running tasks' notes every 20 seconds.
+- One command takes about 0.1 seconds, 0.02 seconds of processor time and 50 MB while it runs. At
+  most three run at once.
+- Nothing leaves the computer. Text that looks like a key, password, email, web address or server
+  address is hidden before it reaches the panel.
+- It stores the start times, estimates, tools and short progress notes of recent agents, because Orca
+  clears a note once a task ends. No conversations. Entries go after 7 days.
+- It cannot start, stop, message or change any agent.
+
+## Limits
+
+- Finished subagents disappear, because Orca stops listing them.
+- The number of minutes is the agent's own guess.
+
+## Development
+
+```sh
+orca plugin check .
+orca plugin test .
+```
+
+## 中文说明
+
+右侧栏里的 agent 地铁图：谁派了谁、各自在做什么、在用什么工具、大概还要多久。
+
+- 总管是车站，每个 agent 是一条线，subagent 是细支线。
+- 河是"现在"，河右边的线是剩余时间。越久越长，但不严格按比例。
+- 橙色问号是在等你回复，红叉是失败，橙色虚线是晚点，对勾是完成，横线是中断。
+- 没报时间的写"没报预计时间"，不替它猜。
+- 支持中文和英文，默认跟随 Orca 的语言，也可以在面板底部切换。
+
+开工先报，一行写清楚，中途变了再报一次：
+
+```
+预计 40 分钟 | 工具：Chrome、Python | 正在搭登录页
+```
+
+总管派出的 agent 用 `orca orchestration task-update --note`；你自己开的 agent 用
+`orca worktree set --worktree active --comment`，并在时间后面加上 `@14:20` 这样的钟点。

@@ -1,0 +1,67 @@
+// Made-up agents, for tests and previews.
+const M = 60_000
+
+const NAMES = {
+  zh: {
+    lead: '产品总管', shop: '商店首页', pay: '支付流程', copy: '翻译文案', data: '整理用户反馈', icon: '应用图标', ship: '打包发布',
+    ask: '两种付款方式先做哪一种？', shopNow: '正在做商品列表', payNow: '在等第三方文档', dataNow: '正在读第三批反馈', shipNow: '签名没有通过，缺少证书',
+    s1: '看完设计稿', s2: '搭好页面骨架', sub1: '查竞品的首页', sub2: '写列表测试', blog: '写周报', trip: '规划周末行程', tripNow: '正在比较两条路线', side: '网站改版', sideA: '导航栏', sideB: '页脚'
+  },
+  en: {
+    lead: 'Product lead', shop: 'Store home page', pay: 'Payment flow', copy: 'Translate the copy', data: 'Sort user feedback', icon: 'App icon', ship: 'Package the release',
+    ask: 'Which payment method should come first?', shopNow: 'Building the product list', payNow: 'Reading the provider docs', dataNow: 'Reading the third batch', shipNow: 'Signing failed: no certificate',
+    s1: 'Read the designs', s2: 'Page skeleton', sub1: 'Compare other home pages', sub2: 'Write list tests', blog: 'Weekly report', trip: 'Plan a weekend trip', tripNow: 'Comparing two routes', side: 'Website refresh', sideA: 'Navigation bar', sideB: 'Footer'
+  }
+}
+
+export function agent(id, over = {}) {
+  return { id, name: id, kind: 'claude', chat: false, state: 'busy', since: 0, start: null, eta: null, plan: null, parent: null, workspace: 'demo', task: null, say: '', tool: null, tools: [], steps: [], subs: [], ...over }
+}
+
+export function demo(lang, now) {
+  const n = NAMES[lang]
+  const ago = (m) => now - m * M
+  const lead = { parent: 'lead', workspace: 'store-app' }
+  return {
+    at: now,
+    agents: [
+      agent('lead', { name: n.lead, chat: true, state: 'done', since: ago(4), start: ago(95), workspace: 'store-app' }),
+      agent('pay', { ...lead, name: n.pay, kind: 'codex', state: 'wait', since: ago(12), start: ago(50), say: n.ask, tools: ['search', 'edit'], steps: [n.s1, n.payNow] }),
+      agent('shop', {
+        ...lead, name: n.shop, since: ago(31), start: ago(31), eta: now + 38 * M, plan: 70 * M, say: n.shopNow, tool: 'edit', tools: ['edit', 'chrome', 'python'], steps: [n.s1, n.s2, n.shopNow],
+        subs: [
+          { id: 'x1', name: n.sub1, wait: false, start: ago(3), eta: now + 5 * M, tool: 'search' },
+          { id: 'x2', name: n.sub2, wait: false, start: ago(6), eta: null, tool: 'edit' }
+        ]
+      }),
+      agent('data', { ...lead, name: n.data, since: ago(44), start: ago(44), eta: ago(5), plan: 39 * M, say: n.dataNow, tool: 'python', tools: ['python', 'read'], steps: [n.dataNow] }),
+      agent('ship', { ...lead, name: n.ship, kind: 'codex', state: 'fail', since: ago(9), start: ago(30), say: n.shipNow }),
+      agent('copy', { ...lead, name: n.copy, state: 'done', since: ago(26), start: ago(61), plan: 30 * M, say: '' }),
+      agent('icon', { ...lead, name: n.icon, state: 'done', since: ago(70), start: ago(88), say: '' }),
+      agent('trip', { name: n.trip, chat: true, since: ago(8), start: ago(8), say: n.tripNow, tool: 'chrome', tools: ['chrome', 'search'], workspace: 'personal' }),
+      agent('blog', { name: n.blog, chat: true, state: 'done', since: ago(180), start: ago(195), workspace: 'personal' })
+    ]
+  }
+}
+
+/** Two coordinators, twenty-odd agents, a deep helper and very different durations. */
+export function crowd(lang, now) {
+  const n = NAMES[lang]
+  const base = demo(lang, now)
+  const more = Array.from({ length: 9 }, (_, i) =>
+    agent(`more${i}`, { parent: 'lead', name: `${n.data} ${i + 2}`, state: i > 5 ? 'done' : 'busy', since: now - (i + 1) * 17 * M, start: now - (i + 2) * 17 * M, eta: i > 5 ? null : now + [1, 4, 25, 90, 400, 2000][i] * M, say: n.dataNow, tool: 'python', tools: ['python', 'read', 'search', 'chrome', 'shell'] })
+  )
+  const second = [
+    agent('side', { name: n.side, chat: true, state: 'busy', since: now - 20 * M, start: now - 20 * M }),
+    agent('sideA', { parent: 'side', name: n.sideA, since: now - 18 * M, start: now - 18 * M, eta: now + 12 * M, tool: 'edit', tools: ['edit'], say: n.shopNow }),
+    agent('sideB', { parent: 'side', name: n.sideB, state: 'stopped', since: now - 6 * M, start: now - 18 * M }),
+    agent('deep', { parent: 'sideA', name: n.sub2, since: now - 5 * M, start: now - 5 * M, tool: 'shell', tools: ['shell'] })
+  ]
+  return { at: now, agents: [...base.agents, ...more, ...second] }
+}
+
+/** One agent on its own. */
+export const one = (lang, now) => ({ at: now, agents: demo(lang, now).agents.filter(({ id }) => id === 'trip') })
+
+/** Everything has ended. */
+export const finished = (lang, now) => ({ at: now, agents: demo(lang, now).agents.filter(({ state }) => state === 'done') })
