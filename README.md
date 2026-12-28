@@ -13,7 +13,7 @@ Agent Map puts a transit map in Orca’s right sidebar. When several agents are 
 
 In this example, **Payment flow** has been waiting 12 minutes for an answer. Click it to go to its session and reply. Follow the blue line back to **Product lead** to see who assigned it. The logo tells you which agent is running the job.
 
-By default you see the current workspace and its teams, including teammates working elsewhere. If the line at the top turns orange, someone in another workspace needs you. Click it to see everyone.
+By default you see the current workspace and its teams, including teammates working elsewhere. If the line at the top turns orange, someone in another workspace needs you. Click it to see everyone. **Hide finished** at the top leaves only unfinished work on the map.
 
 The river marks the present. Track to the right shows roughly how much time is left. Once an estimate has passed, you see it next to how long the agent has really been running. A red × means failure, a check means done and a dash means stopped. When another agent takes over a task that failed or stopped, its line branches down from that mark. Click the ⓘ beside a task’s name for details, such as why the first one stopped. Agents you start yourself get separate lines. Thin branches are subagents, which disappear when Orca stops listing them.
 
@@ -28,7 +28,7 @@ orca plugin install hebiao064/orca-agent-map@main
 
 Review the permissions and run the approval command Orca prints. The panel follows Orca’s language. Switch between English and Chinese at the bottom.
 
-The plugin runs as a trusted worker. It uses `agent:read` to refresh status when agents change, `settings:own` for language and `storage:own` for the workspace filter and refresh interval. Local storage also keeps timing, tools and short progress notes for up to seven days after an agent disappears.
+The plugin runs as a trusted worker. It uses `agent:read` to refresh status when agents change, `settings:own` for language and `storage:own` for what the map shows and the refresh interval. Local storage also keeps timing, tools and short progress notes for up to seven days after an agent disappears.
 
 Clicking an agent takes you to its session in Orca. For a terminal that is the exact pane. For a chat it is the workspace, which opens on the tab you last used there. That is all the map does: you still answer questions, start jobs and stop agents in Orca. Opening sessions needs `workspace:write`, which would also let a plugin rename workspaces or open files. This one uses it only to open what you click.
 
@@ -75,7 +75,7 @@ Agent logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (Copyr
 
 同时开了好几个 agent，哪个在等你回话？看 Orca 右侧栏的地铁图，先找橙色问号。上图里，做支付流程的 agent 已经等了 12 分钟，点一下就能跳到它的会话去回复。顺着蓝线往回看，就知道任务是谁派的。
 
-默认只画当前工作区和同一团队的 agent，派到别处的队友也能看见。顶部那行字变橙色，说明其他工作区有人等你，点一下就能看全部。
+默认只画当前工作区和同一团队的 agent，派到别处的队友也能看见。顶部那行字变橙色，说明其他工作区有人等你，点一下就能看全部。点顶部的“隐藏已完成”，图上就只留没做完的。
 
 河是现在，右边的线越长，预计还要等得越久，长度只看个大概。超过预计时间的，会同时写出预计多久和已经进行了多久。红叉是失败，对勾是完成，横杠是中断。失败或中断的任务换了 agent 接着做，就会从那个红叉或横杠往下岔出一条新线。点标题右上角的 ⓘ，能看到原因和其他详情。名字前的图标能认出 Claude、Codex 或 Grok。自己开的 agent 单独走一条线，细岔线是子任务，Orca 不再列出它时，图上也就看不到了。
 

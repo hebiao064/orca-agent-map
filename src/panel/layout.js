@@ -38,6 +38,17 @@ export function splitByPlace(agents) {
   return { here, elsewhere: agents.filter((agent) => !here.includes(agent)) }
 }
 
+/** Leaves out finished work, except where a helper it started still has something to show. */
+export function unfinished(agents) {
+  const byId = idMap(agents)
+  const kept = new Set()
+  for (const agent of agents) {
+    if (agent.state === 'done') continue
+    for (let at = agent; at && !kept.has(at); at = byId.get(at.parent)) kept.add(at)
+  }
+  return agents.filter((agent) => kept.has(agent))
+}
+
 /**
  * The snapshot as seen from the workspace now on screen, or null when none of its agents is known yet.
  * Orca's own list has no shared id, but the moment an agent entered its state tells it apart.

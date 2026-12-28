@@ -40,11 +40,15 @@ button { font: inherit; color: inherit; }
 .head h1 { word-break: keep-all; overflow-wrap: anywhere; margin-right: calc(var(--tools, 0px) + 2px); }
 .head p { color: var(--dim); }
 .head button { pointer-events: auto; }
+/* Next to each other where they fit. */
+.links { display: flex; flex-wrap: wrap; gap: 0 14px; justify-content: flex-end; }
+.narrow .links { justify-content: flex-start; }
+.blank .links { justify-content: center; gap: 0 8px; }
 /* Reaches a comfortable size to click without taking more room. */
-.scope { position: relative; padding: 0; border: 0; background: none; color: var(--dim); font-size: 12px; line-height: 20px; cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
-.scope::after { content: ''; position: absolute; inset: -2px -4px; }
-.scope:hover { color: var(--ink); }
-.scope.late { color: var(--wait-text); }
+.link { position: relative; padding: 0; border: 0; background: none; color: var(--dim); font-size: 12px; line-height: 20px; cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
+.link::after { content: ''; position: absolute; inset: -2px -4px; }
+.link:hover { color: var(--ink); }
+.link.late { color: var(--wait-text); }
 :has(> .narrow) > #tools { right: 6px; top: 13px; }
 .narrow .head { position: static; max-width: none; padding: 14px 14px 4px; text-align: left; }
 .narrow .head h1 { font-size: 15px; line-height: 22px; }

@@ -1,5 +1,5 @@
 import { textFor } from '../shared/text.js'
-import { NARROW, countAgents, everyone, layout, seenFrom, splitByPlace } from './layout.js'
+import { NARROW, countAgents, everyone, layout, seenFrom, splitByPlace, unfinished } from './layout.js'
 import { colourPicker, drawCard, drawMap, esc } from './map.js'
 import { SPRITE } from './logos.js'
 import { patch } from './patch.js'
@@ -20,6 +20,7 @@ document.body.insertAdjacentHTML('beforeend', SPRITE)
 let language = 'auto'
 let scope = 'workspace'
 let interval = 5
+let hideDone = false
 let snapshot = null
 let failing = false
 let selected = null
@@ -30,15 +31,22 @@ const open = new Set()
 
 const text = () => textFor(language, orca.locale)
 
-/** The agents to draw, and those left out because they work elsewhere. */
+/** The agents to draw, those left out because they work elsewhere, and how many have finished. */
 function inView() {
   const { agents, focused } = snapshot
-  if (!focused) return { shown: agents, others: [] }
-  const { here, elsewhere } = splitByPlace(agents)
-  return scope === 'all' ? { shown: agents, others: [], whole: elsewhere.length > 0 } : { shown: here, others: elsewhere }
+  const { here, elsewhere } = focused ? splitByPlace(agents) : { here: agents, elsewhere: [] }
+  const all = scope === 'all' ? agents : here
+  const open = unfinished(all)
+  return { all, shown: hideDone ? open : all, done: all.length - open.length, others: scope === 'all' ? [] : elsewhere, whole: scope === 'all' && elsewhere.length > 0 }
 }
 
-function scopeLink(t, now, { others, whole }, look = 'scope') {
+function links(t, now, view, look = 'link') {
+  const done = view.done ? `<button type="button" class="${look}" id="done">${hideDone ? t.showDone(view.done) : t.hideDone}</button>` : ''
+  const both = scopeLink(t, now, view, look) + done
+  return both && `<div class="links">${both}</div>`
+}
+
+function scopeLink(t, now, { others, whole }, look) {
   if (whole) return `<button type="button" class="${look}" id="scope" data-scope="workspace">${t.hereOnly}</button>`
   if (!others.length) return ''
   const c = countAgents(others, now)
@@ -49,7 +57,7 @@ function header(t, now, view) {
   const c = countAgents(view.shown, now)
   const notes = [c.latest ? t.latest(c.latest) : ''].filter(Boolean)
   const stale = failing ? `<p class="late">${t.stale(now - snapshot.at)} <button type="button" class="plain" data-retry>${t.retry}</button></p>` : ''
-  return `<header class="head"><h1>${t.title(c)}</h1>${stale || (notes.length ? `<p>${notes.join(t.lang === 'en' ? ', ' : '，')}</p>` : '')}${scopeLink(t, now, view)}</header>`
+  return `<header class="head"><h1>${t.title(c)}</h1>${stale || (notes.length ? `<p>${notes.join(t.lang === 'en' ? ', ' : '，')}</p>` : '')}${links(t, now, view)}</header>`
 }
 
 function blank(title, hint, action = '') {
@@ -85,11 +93,13 @@ function render() {
   let card = null
   if (!snapshot) html = failing ? blank(t.unreadable, '', `<button type="button" class="go" data-retry>${t.retry}</button>`) : `<div class="blank" role="status">${t.loading}</div>`
   else if (!snapshot.agents.length) html = blank(t.empty, t.emptyHint)
-  else if (!inView().shown.length) html = blank(t.emptyHere, '', scopeLink(t, now, inView(), 'go'))
-  else {
+  else if (!inView().shown.length) {
+    const view = inView()
+    html = blank(view.all.length ? t.title(countAgents(view.all, now)) : t.emptyHere, '', links(t, now, view, 'go'))
+  } else {
     const view = inView()
     // The river runs to the bottom of the panel even when there are few lines.
-    const fill = document.documentElement.clientHeight - (width < NARROW ? (view.others.length || view.whole ? 126 : 104) : 44)
+    const fill = document.documentElement.clientHeight - (width < NARROW ? (view.others.length || view.whole || view.done ? 126 : 104) : 44)
     const map = layout({ ...snapshot, agents: view.shown }, width, { now, open, fill })
     const colours = pickColours(everyone(view.shown).map((agent) => agent.id))
     card = everyone(view.shown).find((agent) => agent.id === selected) ?? null
@@ -242,6 +252,11 @@ app.addEventListener('click', (event) => {
     render()
     return void orca.storage.set('scope', scope).catch(() => {})
   }
+  if (at('#done')) {
+    hideDone = !hideDone
+    render()
+    return void orca.storage.set('hideDone', hideDone).catch(() => {})
+  }
   const folded = at('[data-fold]')
   if (folded) {
     const key = folded.dataset.fold
@@ -282,8 +297,9 @@ setTimeout(render, PATIENCE)
 
 const stored = (key) => orca.storage.get(key).catch(() => null)
 // All at once, so that the first thing on screen is the map as it was when the panel was last open.
-const [seen, minutes, , last] = await Promise.all([stored('scope'), stored('interval'), readLanguage(), orca.plugin.request('map.read', { last: true }).catch(() => null)])
+const [seen, minutes, hidden, , last] = await Promise.all([stored('scope'), stored('interval'), stored('hideDone'), readLanguage(), orca.plugin.request('map.read', { last: true }).catch(() => null)])
 scope = seen ?? scope
+hideDone = hidden === true
 if (INTERVALS.includes(minutes)) interval = minutes
 refresher.setEvery(interval ? interval * MINUTE : Infinity)
 snapshot = last

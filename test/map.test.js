@@ -1,6 +1,6 @@
 import { assert, test } from 'orca/testing'
 import { textFor } from '../src/shared/text.js'
-import { countAgents, layout, seenFrom, splitByPlace } from '../src/panel/layout.js'
+import { countAgents, layout, seenFrom, splitByPlace, unfinished } from '../src/panel/layout.js'
 import { colourPicker, drawCard, drawMap } from '../src/panel/map.js'
 import { LOGOS, SPRITE, TOOL_LOGOS } from '../src/panel/logos.js'
 import { agent, atHome, atStore, crowd, demo, finished, nowhere, one as single, relay, solo, urgent } from './fixture.js'
@@ -228,4 +228,14 @@ test('draws every logo it refers to, from inside the plugin', () => {
   for (const [, id] of html.matchAll(/<use href="#([^"]+)"/g)) assert.ok(ids.includes(id), id)
   assert.doesNotMatch(html, /logo[^"]* letter/)
   assert.doesNotMatch(SPRITE, /https?:|<script|<image/)
+})
+
+test('leaves out finished work, but nothing that still matters', () => {
+  const ids = (agents) => agents.map((one) => one.id).sort()
+  // The coordinator has finished its own turn, but its team has not.
+  assert.deepEqual(ids(unfinished(demo('zh', NOW).agents)), ['data', 'lead', 'pay', 'ship', 'shop', 'trip'])
+  assert.deepEqual(unfinished(finished('zh', NOW).agents), [])
+  const team = [agent('boss', { state: 'done' }), agent('a', { state: 'done', parent: 'boss' }), agent('b', { parent: 'a' }), agent('c', { state: 'done', parent: 'boss' }), agent('d', { state: 'stopped' })]
+  assert.deepEqual(ids(unfinished(team)), ['a', 'b', 'boss', 'd'])
+  unfinished([agent('a', { parent: 'b' }), agent('b', { parent: 'a' })])
 })
