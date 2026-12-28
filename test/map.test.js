@@ -178,7 +178,7 @@ test('a line that ended early branches into whoever took over', () => {
   assert.match(html, /Claude 接着做/)
   // With room for it, the time stands beside the mark, clear of the line that goes down from there.
   const wide = layout(snapshot, 800, { now: NOW }).rows.find((row) => row.agent.id === 'second')
-  const [, left, margin] = draw(snapshot, 800, 'zh').html.match(/data-id="second" aria[^>]*left:([\d.]+)px[^>]*>.*?margin-left:([\d.]+)px/)
+  const [, left, margin] = draw(snapshot, 800, 'zh').html.match(/data-id="second" style="left:([\d.]+)px[^>]*>.*?margin-left:([\d.]+)px/)
   assert.ok(Number(left) + Number(margin) >= wide.end + 10)
   // One that Orca still lists under a title of its own keeps it.
   const own = snapshot.agents.map((one) => (one.id === 'ship' ? { ...one, name: '重新打包' } : one))

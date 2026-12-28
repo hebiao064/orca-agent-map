@@ -80,7 +80,6 @@ function render() {
   document.documentElement.lang = t.lang
   document.title = t.map
   drawTools(t)
-  app.className = `${width < NARROW ? 'narrow' : ''} ${failing ? 'old' : ''} ${selected ? 'picked' : ''}`
 
   let html
   let card = null
@@ -94,11 +93,16 @@ function render() {
     const map = layout({ ...snapshot, agents: view.shown }, width, { now, open, fill })
     const colours = pickColours(everyone(view.shown).map((agent) => agent.id))
     card = everyone(view.shown).find((agent) => agent.id === selected) ?? null
-    if (!card) selected = null
-    html = `${header(t, now, view)}<main class="map" aria-label="${t.map}" style="height:${map.height}px">${drawMap(map, t, colours, selected)}${card ? `<section class="card" aria-label="${esc(card.name)}">${drawCard(card, snapshot.agents, t, now, colours(card.id), missed === card.id ? t.notOpened : undefined)}</section>` : ''}</main>`
-    if (card) app.dataset.place = JSON.stringify(placeOf(map, card))
+    let drawing = drawMap(map, t, colours, selected)
+    // Folded away or gone since the card was opened.
+    if (selected && !(card && drawing.includes(`data-info="${esc(selected)}"`))) {
+      card = selected = null
+      drawing = drawMap(map, t, colours, null)
+    }
+    html = `${header(t, now, view)}<main class="map" aria-label="${t.map}" style="height:${map.height}px">${drawing}${card ? `<section class="card" aria-label="${esc(card.name)}">${drawCard(card, snapshot.agents, t, now, colours(card.id), missed === card.id ? t.notOpened : undefined)}</section>` : ''}</main>`
   }
   html += footer(t)
+  app.className = `${width < NARROW ? 'narrow' : ''} ${failing ? 'old' : ''} ${selected ? 'picked' : ''}`
   if (html === drawn) return
   drawn = html
   const active = document.activeElement
@@ -106,27 +110,26 @@ function render() {
   const next = document.createElement('template')
   next.innerHTML = html
   patch(app, next.content)
-  if (card) place()
+  if (card) place(app.querySelector('.card'))
   const kept = back && app.querySelector(back)
   if (kept && kept !== document.activeElement) kept.focus({ preventScroll: true })
 }
 
-/** Beside the line it describes, and below its branches, so the line stays readable. */
-function placeOf(map, agent) {
-  const row = map.rows.find((one) => one.agent.id === agent.id) ?? map.rows.find((one) => one.subs.some((sub) => sub.id === agent.id))
-  if (!row) return { left: map.S ? 10 : 40, top: (map.stations.find(({ hub }) => hub.id === agent.id)?.y ?? map.hubY) + 18 }
-  const last = row.subs.at(-1)
-  const under = last ? last.y + 18 : row.y + row.under
-  return { left: map.S ? 10 : Math.min(map.riverAt(row.y) + map.flow / 2 + 16, map.W - 286), top: under }
-}
-
-function place() {
-  const at = JSON.parse(app.dataset.place)
-  const card = app.querySelector('.card')
-  card.style.left = `${at.left}px`
-  card.style.top = `${at.top}px`
+/** The card opens right below the name it belongs to, clear of the lines on its left where there is room. */
+function place(card) {
   const map = app.querySelector('.map')
-  map.style.height = `${Math.max(map.offsetHeight, at.top + card.offsetHeight + 12)}px`
+  const label = app.querySelector(`button[data-info="${CSS.escape(selected)}"]`).closest('.lb')
+  const name = label.querySelector('.name')
+  const [area, at] = [map, name].map((one) => one.getBoundingClientRect())
+  const title = name.querySelector('b')
+  // The name is already there to read, unless it is cut short or stands for another.
+  card.querySelector('h2').hidden = title.textContent === card.getAttribute('aria-label') && title.scrollWidth <= title.clientWidth
+  const left = Math.max(at.left - area.left, Number(label.dataset.clear ?? 0))
+  // Close enough to cover the whole mark at the end of its line, not half of it.
+  const top = at.bottom - area.top + 2
+  card.style.left = `${Math.max(10, Math.min(left, area.width - card.offsetWidth - 10))}px`
+  card.style.top = `${top}px`
+  map.style.height = `${Math.max(map.offsetHeight, top + card.offsetHeight + 12)}px`
 }
 
 function announce(next) {

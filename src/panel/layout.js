@@ -140,7 +140,7 @@ export function layout(snapshot, width, { now = snapshot.at, open = new Set(), f
       const room = g.river - g.flow / 2 - 74 - start.from
       // Short of where lines usually end, so that the branch has room to curve away.
       const end = S ? (start.stem?.x ?? Math.max(start.from + 2, g.river - 26)) : start.from + room / (agent.before.length - i + 1)
-      rows.push({ agent: one, y, subs: [], under: S ? 40 : 26, ...start, end })
+      rows.push({ agent: one, y, subs: [], ...start, end })
       start = { group: start.group, from: S ? end : end + 8, stem: { x: end, y } }
       y += 64 + (width < 250 ? 18 : 0)
     })
@@ -148,13 +148,13 @@ export function layout(snapshot, width, { now = snapshot.at, open = new Set(), f
     // At the very narrowest a time can take two lines.
     // How far its words reach below the line. Two times need a second row, except where the panel is wide enough for both.
     const second = isLate(agent, now) && (!S || width < 420) ? 20 : 0
-    row.under = (S ? 40 : 26) + (showsTools(agent) ? 20 : 0) + second
-    y += heights(agent, S, row.under) + (width < 250 ? 18 : 0)
+    const under = (S ? 40 : 26) + (showsTools(agent) ? 20 : 0) + second
+    y += heights(agent, S, under) + (width < 250 ? 18 : 0)
     const branches = [
       ...(ended(agent.state) ? [] : agent.subs.map((sub) => ({ ...sub, state: sub.wait ? 'wait' : 'busy' }))),
       ...nested.map((one) => ({ ...one, agent: true }))
     ]
-    const first = row.y + row.under + 24
+    const first = row.y + under + 24
     branches.slice(0, SUBS).forEach((sub, i) => row.subs.push({ ...sub, y: first + i * 28 }))
     if (branches.length) y += row.subs.length * 28 + 18
     if (branches.length > SUBS) {
