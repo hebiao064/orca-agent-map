@@ -22,6 +22,9 @@ test('leaves ordinary words alone', () => {
 test('names the tool a call uses', () => {
   assert.equal(toolFromCall('Bash', 'python3 a.py'), 'python')
   assert.equal(toolFromCall('Bash', 'ls'), 'shell')
+  assert.equal(toolFromCall('Bash', 'cd app && codex exec "review this"'), 'codex')
+  assert.equal(toolFromCall('Bash', 'cat ~/.claude/notes.md; ls /tmp/grok x'), 'shell')
+  assert.deepEqual(parseReport('ETA 5m | tools: Grok, Codex CLI').tools, ['grok', 'codex'])
   assert.equal(toolFromCall('mcp__claude-in-chrome__navigate', ''), 'chrome')
   assert.equal(toolFromCall('Read', 'a.png'), 'image')
   assert.equal(toolFromCall(null), null)

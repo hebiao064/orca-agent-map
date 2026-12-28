@@ -60,6 +60,11 @@ button { font: inherit; color: inherit; }
 .lb { position: absolute; padding: 0; border: 0; background: none; text-align: left; font-size: 12px; line-height: 18px; border-radius: 4px; cursor: pointer; }
 .lb .n { display: flex; gap: 8px; align-items: baseline; height: 20px; white-space: nowrap; }
 .lb .n b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 650; }
+.logo { display: inline-grid; flex: none; width: 14px; height: 14px; place-items: center; }
+.logo.letter { font-size: 12px; line-height: 14px; font-weight: 650; }
+.lb .n .logo, .lb.hub .logo { align-self: center; margin-right: -2px; }
+.card h2 .logo { height: 22px; }
+.card h2 .logo + span { flex: 1; }
 .lb .tm { flex: none; font-size: 13px; font-weight: 500; white-space: nowrap; }
 .lb .x { display: block; margin-top: 20px; }
 .lb .x .tm { display: block; font-size: 12px; white-space: normal; }

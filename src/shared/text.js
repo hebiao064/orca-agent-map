@@ -1,5 +1,7 @@
 // Every word the panel shows, in both languages.
 
+import { agentKey, agentName } from './agents.js'
+
 const MINUTE = 60_000
 
 const TOOLS = {
@@ -37,7 +39,7 @@ const zh = {
   time: zhTime,
   now: '现在',
   map: 'Agent 地图',
-  tool: (t) => TOOLS.zh[t] ?? t,
+  tool: (t) => TOOLS.zh[t] ?? (agentKey(t) ? agentName(t) : t),
   waiting: (ms) => (ms < MINUTE ? '刚开始等待' : `已等待 ${zhTime(ms)}`),
   left: (ms) => `还需约 ${zhTime(rough(ms))}`,
   subLeft: (ms) => `约 ${zhTime(rough(ms))}`,
@@ -85,7 +87,7 @@ const en = {
   time: enTime,
   now: 'Now',
   map: 'Agent map',
-  tool: (t) => TOOLS.en[t] ?? t,
+  tool: (t) => TOOLS.en[t] ?? (agentKey(t) ? agentName(t) : t),
   waiting: (ms) => (ms < MINUTE ? 'Just started waiting' : `Waiting ${enTime(ms)}`),
   left: (ms) => `About ${enTime(rough(ms))} left`,
   subLeft: (ms) => `~${enTime(rough(ms))}`,

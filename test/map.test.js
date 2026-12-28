@@ -126,3 +126,13 @@ test('folds finished agents that are not on the main line', () => {
   // With no coordinator there is no main line, so recent finished work stays.
   assert.equal(layout(solo('zh', NOW), 280, { now: NOW }).rows.length, 8)
 })
+
+test('says which agent each one is', () => {
+  const { html } = draw(crowd('zh', NOW), 800, 'zh')
+  for (const name of ['Claude', 'Codex', 'Grok']) assert.match(html, new RegExp(`class="logo" title="${name}"`))
+  assert.match(html, /class="logo letter" title="My-own"[^>]*>M</)
+  assert.match(html, /支付流程, Codex, 等你回复/)
+  // An unknown or hostile id can only ever become text.
+  assert.doesNotMatch(draw({ at: NOW, agents: [agent('a', { kind: '<img src=x>', since: NOW })] }, 280, 'en').html, /<img/)
+  assert.doesNotMatch(draw({ at: NOW, agents: [agent('a', { kind: 'constructor', since: NOW }), agent('b', { kind: null, since: NOW })] }, 280, 'en').html, /undefined|native code/)
+})

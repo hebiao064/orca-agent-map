@@ -11,6 +11,7 @@ now, which tools it uses, and roughly how long is left. 中文说明在后半部
 - The river is now. The track beyond it is the time left; longer means longer, but not to scale.
 - Orange `?`: waiting for you. Red `×`: failed. Orange dots: late. Check mark: finished. Dash: stopped.
 - An agent that gave no estimate says **No estimate**. The map never guesses one.
+- The logo before a name says which agent it is: Claude, Codex, Grok and others.
 - Chinese and English. It follows Orca's language; change it at the bottom of the panel.
 
 ## Install
@@ -70,6 +71,11 @@ orca plugin check .
 orca plugin test .
 ```
 
+## Credits
+
+Agent logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT License, Copyright (c)
+2023 LobeHub, [full text](src/panel/logos.LICENSE.txt)). The logos are trademarks of their owners.
+
 ## 中文说明
 
 右侧栏里的 agent 地铁图：谁派了谁、各自在做什么、在用什么工具、大概还要多久。
@@ -79,6 +85,7 @@ orca plugin test .
 - 河是"现在"，河右边的线是剩余时间。越久越长，但不严格按比例。
 - 橙色问号是在等你回复，红叉是失败，橙色虚线是晚点，对勾是完成，横线是中断。
 - 没报时间的写"没报预计时间"，不替它猜。
+- 名字前的标志表示是哪种 agent：Claude、Codex、Grok 等。
 - 支持中文和英文，默认跟随 Orca 的语言，也可以在面板底部切换。
 
 开工先报，一行写清楚，中途变了再报一次：

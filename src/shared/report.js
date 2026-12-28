@@ -24,7 +24,11 @@ const ALIASES = [
   ['edit', /edit|write|编辑|改文件|写文件|改代码/i],
   ['read', /read|阅读|读文件/i],
   ['shell', /terminal|shell|bash|终端|命令/i],
-  ['agents', /sub-?agent/i]
+  ['agents', /sub-?agent/i],
+  ['codex', /^codex\b/i],
+  ['claude', /^claude\b/i],
+  ['grok', /^grok\b/i],
+  ['gemini', /^gemini\b/i]
 ]
 
 function minutes(match) {
@@ -73,6 +77,9 @@ export function toolFromCall(name, input) {
   if (/web_?-?(search|fetch)/i.test(tool)) return 'search'
   if (/view_?image/i.test(tool) || (/^read$/i.test(tool) && /\.(png|jpe?g|gif|webp|heic)\b/i.test(args))) return 'image'
   if (/^(bash|shell|exec|local_shell|exec_command|run_command|unified_exec)/i.test(tool)) {
+    // Another agent run from the terminal, only where a command can start: paths mention these names too.
+    const other = args.match(/(?:^|["';&|(\n]\s*)(codex|claude|grok|gemini)\s+\S/)
+    if (other) return other[1]
     if (/\b(xcodebuild|xcrun|simctl|swift)\b/.test(args)) return 'xcode'
     if (/\b(python3?|pytest|pip3?|uv)\b/.test(args)) return 'python'
     return 'shell'

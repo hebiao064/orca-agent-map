@@ -34,11 +34,11 @@ export function demo(lang, now) {
           { id: 'x2', name: n.sub2, wait: false, start: ago(6), eta: null, tool: 'edit' }
         ]
       }),
-      agent('data', { ...lead, name: n.data, since: ago(44), start: ago(44), eta: ago(5), plan: 39 * M, say: n.dataNow, tool: 'python', tools: ['python', 'read'], steps: [n.dataNow] }),
+      agent('data', { ...lead, name: n.data, since: ago(44), start: ago(44), eta: ago(5), plan: 39 * M, say: n.dataNow, tool: 'python', tools: ['python', 'read', 'codex'], steps: [n.dataNow] }),
       agent('ship', { ...lead, name: n.ship, kind: 'codex', state: 'fail', since: ago(9), start: ago(30), say: n.shipNow }),
       agent('copy', { ...lead, name: n.copy, state: 'done', since: ago(26), start: ago(61), plan: 30 * M, say: '' }),
-      agent('icon', { ...lead, name: n.icon, state: 'done', since: ago(70), start: ago(88), say: '' }),
-      agent('trip', { name: n.trip, chat: true, since: ago(8), start: ago(8), say: n.tripNow, tool: 'chrome', tools: ['chrome', 'search'], workspace: 'personal' }),
+      agent('icon', { ...lead, name: n.icon, kind: 'gemini', state: 'done', since: ago(70), start: ago(88), say: '' }),
+      agent('trip', { name: n.trip, kind: 'grok', chat: true, since: ago(8), start: ago(8), say: n.tripNow, tool: 'chrome', tools: ['chrome', 'search'], workspace: 'personal' }),
       agent('blog', { name: n.blog, chat: true, state: 'done', since: ago(180), start: ago(195), workspace: 'personal' })
     ]
   }
@@ -54,7 +54,7 @@ export function crowd(lang, now) {
   const second = [
     agent('side', { name: n.side, chat: true, state: 'busy', since: now - 20 * M, start: now - 20 * M }),
     agent('sideA', { parent: 'side', name: n.sideA, since: now - 18 * M, start: now - 18 * M, eta: now + 12 * M, tool: 'edit', tools: ['edit'], say: n.shopNow }),
-    agent('sideB', { parent: 'side', name: n.sideB, state: 'stopped', since: now - 6 * M, start: now - 18 * M }),
+    agent('sideB', { parent: 'side', kind: 'my-own', name: n.sideB, state: 'stopped', since: now - 6 * M, start: now - 18 * M }),
     agent('deep', { parent: 'sideA', name: n.sub2, since: now - 5 * M, start: now - 5 * M, tool: 'shell', tools: ['shell'] })
   ]
   return { at: now, agents: [...base.agents, ...more, ...second] }
