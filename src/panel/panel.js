@@ -1,5 +1,5 @@
 import { textFor } from '../shared/text.js'
-import { NARROW, countAgents, layout, seenFrom, splitByPlace } from './layout.js'
+import { NARROW, countAgents, everyone, layout, seenFrom, splitByPlace } from './layout.js'
 import { colourPicker, drawCard, drawMap, esc } from './map.js'
 import { SPRITE } from './logos.js'
 import { createRefresher } from './refresh.js'
@@ -88,8 +88,8 @@ function render() {
     // The river runs to the bottom of the panel even when there are few lines.
     const fill = document.documentElement.clientHeight - (width < NARROW ? (view.others.length || view.whole ? 126 : 104) : 44)
     const map = layout({ ...snapshot, agents: view.shown }, width, { now, open, fill })
-    const colours = pickColours(view.shown.flatMap((agent) => [agent.id, ...agent.before.map((one) => one.id)]))
-    card = view.shown.find((agent) => agent.id === selected) ?? null
+    const colours = pickColours(everyone(view.shown).map((agent) => agent.id))
+    card = everyone(view.shown).find((agent) => agent.id === selected) ?? null
     if (!card) selected = null
     html = `${header(t, now, view)}<main class="map" aria-label="${t.map}" style="height:${map.height}px">${drawMap(map, t, colours, selected)}${card ? `<section class="card" aria-label="${esc(card.name)}">${drawCard(card, snapshot.agents, t, now, colours(card.id), missed === card.id ? t.notOpened : undefined)}</section>` : ''}</main>`
     if (card) app.dataset.place = JSON.stringify(placeOf(map, card))
@@ -191,11 +191,11 @@ tools.addEventListener('change', (event) => {
 /** Goes to the agent's session in Orca. When there is none to go to, the card tells what is known. */
 async function goTo(id) {
   missed = null
-  const agent = snapshot.agents.find((one) => one.id === id)
+  const agent = everyone(snapshot.agents).find((one) => one.id === id)
   if (agent?.closed) return choose(id)
   if (selected) choose(selected)
   const { opened } = await orca.plugin.request('map.open', { id }).catch(() => ({ opened: false }))
-  if (opened || !snapshot.agents.some((one) => one.id === id)) return
+  if (opened || !everyone(snapshot.agents).some((one) => one.id === id)) return
   missed = id
   if (selected !== id) choose(id)
 }

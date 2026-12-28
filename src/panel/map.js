@@ -119,24 +119,17 @@ function terminus(agent, x, y, colour) {
   return `<circle cx="${x}" cy="${y}" r="8" fill="var(--land)" stroke="var(--dim)" stroke-width="2"/><path d="M${x - 3} ${y}h6" class="mark" stroke="var(--dim)"/>`
 }
 
-/** Where one agent broke off and the next took over. Grey, because it is dealt with. */
-function handover({ state }, x, y, S) {
-  const r = S ? 5 : 7
-  const a = S ? 1.8 : 2.6
-  return `<rect x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" rx="${state === 'fail' ? r * 0.5 : r}" fill="var(--land)" stroke="var(--dim)" stroke-width="${S ? 1.5 : 1.8}"/><path d="${state === 'fail' ? `M${x - a} ${y - a}l${a * 2} ${a * 2}m0-${a * 2}l-${a * 2} ${a * 2}` : `M${x - a} ${y}h${a * 2}`}" class="mark" stroke="var(--dim)" style="stroke-width:${S ? 1.4 : 1.7}"/>`
-}
-
 function drawRow(m, row, colours, t, selected) {
   const { S, now } = m
   const { agent, y } = row
   const colour = colours(agent.id)
-  const last = agent.before.at(-1)
   const half = m.flow / 2
   const river = m.riverAt(y)
-  const { from } = row
+  const { from, stem } = row
   const over = ended(agent.state)
-  const end = over ? (S ? river - 12 : Math.max(from + 60, river - half - 14 - feel(now - agent.since) * 60)) : river
-  const points = [[from, y], [end, y]]
+  const end = row.end ?? (over ? (S ? river - 12 : Math.max(from + 60, river - half - 14 - feel(now - agent.since) * 60)) : river)
+  // Someone who took over starts where the one before stopped.
+  const points = stem ? [[stem.x, stem.y + 10], [stem.x, y], [end, y]] : [[from, y], [end, y]]
   if (row.top !== undefined) {
     // Down the coordinator's trunk, then off to the right.
     const by = row.bend?.by ?? 0
@@ -154,7 +147,7 @@ function drawRow(m, row, colours, t, selected) {
   let labels = ''
 
   if (row.subs.length) {
-    const vx = S ? Math.min(from - 1 + (row.top === undefined ? 8 : 0), river - 9) : from + (river - from) * 0.5
+    const vx = !S ? from + (river - from) * 0.5 : stem ? stem.x : Math.min(from - 1 + (row.top === undefined ? 8 : 0), river - 9)
     const c = S ? 7 : 18
     for (const sub of row.subs) {
       const subLate = sub.eta !== null && sub.eta < now
@@ -163,7 +156,7 @@ function drawRow(m, row, colours, t, selected) {
       const subOver = ended(sub.state)
       const tip = subOver ? river : river + half + subLength
       const w = S ? 2 : 2.5
-      art += line(rounded([[vx - (S ? 6 : 14), y], [vx, y + (S ? 6 : 14)], [vx, sub.y - c], [vx + c, sub.y], [river, sub.y]], S ? 6 : 12), soft(colour, subOver ? 45 : 100), w)
+      art += line(rounded([S && stem ? [vx, y - 9] : [vx - (S ? 6 : 14), y], [vx, y + (S ? 6 : 14)], [vx, sub.y - c], [vx + c, sub.y], [river, sub.y]], S ? 6 : 12), soft(colour, subOver ? 45 : 100), w)
       if (!subOver) art += line(`M${river} ${sub.y}H${tip}`, soft(colour, 50), w, known ? '' : '1 5')
       art += `<rect${subOver ? '' : ' class="lamp"'} x="${river - (S ? 5 : 7)}" y="${sub.y - 3.5}" width="${S ? 10 : 14}" height="7" rx="3.5" fill="${sub.state === 'wait' ? 'var(--wait)' : subOver ? soft(colour, 45) : colour}"/>`
       if (known && !subOver) art += `<circle class="st" cx="${tip}" cy="${sub.y}" r="3.5" style="stroke:${colour}" stroke-width="2"/>`
@@ -179,20 +172,17 @@ function drawRow(m, row, colours, t, selected) {
     if (row.moreSubs) labels += `<span class="lb rest" style="left:${river + half + (S ? 10 : 16)}px;top:${row.moreSubs.y - 14}px">${t.moreSubs(row.moreSubs.count)}</span>`
   }
 
-  // The words need no room on the line, so they stay when the mark does not fit.
-  const free = end - (over ? 8 : S ? 10 : 15) - from
-  const change = last && free > 11 ? from + (S ? free / 2 : 18) : null
-  const own = agent.state === 'done' || agent.state === 'stopped' ? soft(colour, 45) : colour
-  if (change) art += line(rounded([...points.slice(0, -1), [change, y]], S ? 9 : 20), soft(colours(last.id), 45), m.stroke) + line(`M${change} ${y}H${end}`, own, m.stroke) + handover(last, change, y, S)
-  else art += line(path, own, m.stroke)
+  art += line(path, agent.state === 'done' || agent.state === 'stopped' ? soft(colour, 45) : colour, m.stroke)
   if (!S && agent.steps.length) {
-    const [a, b] = [(change ?? from) + 26, over ? end - 26 : river - half - 34]
+    const [a, b] = [from + 26, over ? end - 26 : river - half - 34]
     const steps = b > a ? agent.steps.slice(-3) : []
     steps.forEach((_, i) => (art += `<circle class="stop" cx="${steps.length > 1 ? a + (i * (b - a)) / (steps.length - 1) : (a + b) / 2}" cy="${y}" r="2.8"/>`))
   }
   art += over ? terminus(agent, end, y, colour) : train(agent, river, y, S)
   art += `<path class="hit" data-id="${esc(agent.id)}" d="M${from} ${y}H${over ? end : Math.max(stop, river + 60)}"/>`
 
+  // The same job again needs no second title, only who goes on with it.
+  const title = agent.before.at(-1)?.name === agent.name ? t.resumed(agentName(agent.kind)) : agent.name
   const left = over && !S ? from + 8 : river + half + (S ? 10 : 16)
   const width = over && !S ? river - half - left - 6 : m.W - left - (S ? 8 : 14)
   // Its two halves break onto separate rows whole.
@@ -200,14 +190,16 @@ function drawRow(m, row, colours, t, selected) {
   const took = !S && agent.state === 'done' && agent.start ? t.took(agent.since - agent.start) : ''
   // Beside a running train the time shares the name's line; everywhere else it needs a line of its own.
   const inline = !S && !over && !late
+  // Whoever took over leaves downwards from the end of this line, so the time goes beside it instead of below.
+  const beside = !S && row.end !== undefined
   let space = width
   const fitting = agent.tools.filter((tool) => (space -= 30 + (!S || tool === agent.tool ? textWidth(t.tool(tool), 12.5) : 0)) > -10)
   const tools = agent.state === 'busy' && fitting.length
     ? `<span class="tl">${fitting.map((tool) => `<i class="${tool === agent.tool ? 'use' : ''}" title="${esc(tool === agent.tool ? t.using(t.tool(tool)) : t.tool(tool))}">${icon(tool)}${!S || tool === agent.tool ? esc(t.tool(tool)) : ''}</i>`).join('')}</span>`
     : ''
-  const aria = `${agent.name}, ${agent.kind ? `${agentName(agent.kind)}, ` : ''}${t.states[agent.state]}, ${timeText(agent, t, now)}${last ? `, ${t.tookOver(agentName(last.kind), last.state)}` : ''}`
+  const aria = `${title}, ${agent.kind ? `${agentName(agent.kind)}, ` : ''}${t.states[agent.state]}, ${timeText(agent, t, now)}`
   // Before its branches, so the keyboard reaches them in reading order.
-  labels = `<button type="button" class="lb ${agent.state}${over && S ? ' tight' : ''} ${selected === agent.id ? 'on' : ''}" data-id="${esc(agent.id)}" aria-label="${esc(aria)}" style="left:${left}px;top:${y - (over && S ? 19 : 31)}px;width:${width}px"><span class="n">${logo(agent.kind)}<b title="${esc(agent.name)}">${esc(agent.name)}</b>${inline ? time : ''}</span><span class="x">${inline ? '' : time}${took ? `<span class="p">${took}</span>` : ''}${tools}</span></button>${info(agent, left + width + (S ? 4 : 0), y - (over && S ? 21 : 33), t, selected)}` + labels
+  labels = `<button type="button" class="lb ${agent.state}${over && S ? ' tight' : ''}${beside ? ' beside' : ''} ${selected === agent.id ? 'on' : ''}" data-id="${esc(agent.id)}" aria-label="${esc(aria)}" style="left:${left}px;top:${y - (over && S ? 19 : 31)}px;width:${width}px"><span class="n">${logo(agent.kind)}<b title="${esc(title)}">${esc(title)}</b>${inline ? time : ''}</span><span class="x"${beside ? ` style="margin-left:${end - left + 15}px"` : ''}>${inline ? '' : time}${took ? `<span class="p">${took}</span>` : ''}${tools}</span></button>${info(agent, left + width + (S ? 4 : 0), y - (over && S ? 21 : 33), t, selected)}` + labels
   const on = selected === agent.id || row.subs.some((sub) => sub.agent && sub.id === selected)
   return { art: `<g class="g ${on ? 'on' : ''}">${art}</g>`, labels }
 }

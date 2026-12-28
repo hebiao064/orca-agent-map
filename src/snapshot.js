@@ -237,7 +237,7 @@ function learn(seen, report, at, start) {
   seen.plan ??= seen.eta - (start ?? at)
 }
 
-/** An agent that broke off and the one that picked up its work did one job, so they become one entry. */
+/** An agent that broke off and the one that picked up its work did one job, so the first moves into the second's `before`. */
 function joinHandovers(agents, rows, byAgent, { workers = [], dispatches, models }) {
   const place = (id) => rows.find(({ agent }) => agent.orcaSessionId === id)?.workspace.worktreeId
   const age = (agent) => workers.indexOf(byAgent.get(agent.id))
@@ -256,8 +256,7 @@ function joinHandovers(agents, rows, byAgent, { workers = [], dispatches, models
       const fits = lead && lead === was?.creator_orca_session_id && place(lead) !== workspaceOf(heir) && start + 1_000 > (timeOf(was.completed_at) ?? from.since)
       if (heir.taskId !== worker.taskId && !fits) break
 
-      const { id, name, kind, state, since, say } = from
-      const before = [...from.before, { id, name, kind, state, since, say }]
+      const before = [...from.before, { ...from, before: [] }]
       const row = rowOf(heir, rows)
       const listed = row && agents.find((agent) => agent.id === idOf(row.agent))
       if (listed) {

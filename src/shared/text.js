@@ -48,7 +48,7 @@ const zh = {
   finished: (ms) => (ms < MINUTE ? '刚刚完成' : `${zhTime(ms)}前完成`),
   failed: (ms) => (ms < MINUTE ? '刚刚失败' : `${zhTime(ms)}前失败`),
   stopped: (ms) => (ms < MINUTE ? '刚刚中断' : `${zhTime(ms)}前中断`),
-  tookOver: (name, state) => `${name} ${state === 'fail' ? '失败' : '中断'}后接手`,
+  resumed: (name) => `${name} 接着做`,
   took: (ms, plan) => `用时${zhAfter(ms)}${plan ? `，原估约 ${zhTime(rough(plan))}` : ''}`,
   title(c) {
     const parts = []
@@ -105,7 +105,7 @@ const en = {
   finished: (ms) => (ms < MINUTE ? 'Just finished' : `Finished ${enTime(ms)} ago`),
   failed: (ms) => (ms < MINUTE ? 'Just failed' : `Failed ${enTime(ms)} ago`),
   stopped: (ms) => (ms < MINUTE ? 'Just stopped' : `Stopped ${enTime(ms)} ago`),
-  tookOver: (name, state) => `Took over after ${name} ${state === 'fail' ? 'failed' : 'stopped'}`,
+  resumed: (name) => `${name} resumed`,
   took: (ms, plan) => `Took ${enTime(ms)}${plan ? `, planned about ${enTime(rough(plan))}` : ''}`,
   title(c) {
     const parts = []

@@ -93,14 +93,14 @@ export function urgent(lang, now) {
 export function relay(lang, now) {
   const n = NAMES[lang]
   const { agents } = demo(lang, now)
-  const lost = (id, over) => ({ id, name: n.ship, kind: 'codex', state: 'fail', since: now - 16 * M, say: n.blocked, ...over })
+  const lost = (id, over) => agent(id, { name: n.ship, kind: 'codex', state: 'fail', since: now - 16 * M, start: now - 30 * M, say: n.blocked, parent: 'lead', workspace: 'store-app', ...over })
   return {
     at: now,
     agents: agents.map((one) =>
       one.id === 'ship'
-        ? { ...one, kind: 'claude', state: 'busy', since: now - 14 * M, start: now - 14 * M, eta: now + 20 * M, plan: 34 * M, say: n.shipAgain, tool: 'shell', tools: ['shell', 'xcode'], steps: [n.shipAgain], before: [lost('first', { state: 'stopped', kind: 'grok', since: now - 40 * M, say: '' }), lost('second')] }
+        ? { ...one, kind: 'claude', state: 'busy', since: now - 14 * M, start: now - 14 * M, eta: now + 20 * M, plan: 34 * M, say: n.shipAgain, tool: 'shell', tools: ['shell', 'xcode'], steps: [n.shipAgain], before: [lost('first', { state: 'stopped', kind: 'grok', since: now - 40 * M, start: now - 50 * M, say: '' }), lost('second')] }
         : one.id === 'copy'
-          ? { ...one, before: [lost('third', { name: n.copy, since: now - 62 * M })] }
+          ? { ...one, before: [lost('third', { name: n.copy, since: now - 62 * M, start: now - 70 * M })] }
           : one
     )
   }

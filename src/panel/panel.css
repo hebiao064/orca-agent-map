@@ -80,6 +80,8 @@ button { font: inherit; color: inherit; }
 .lb .x .tm { display: block; font-size: 12px; white-space: normal; }
 .tm i { display: inline-block; font-style: normal; white-space: pre; }
 .lb.tight .x { margin-top: 0; }
+.lb.beside .x { margin-top: 2px; }
+.lb.beside .tm { white-space: nowrap; }
 .lb .p { display: block; color: var(--dim); white-space: nowrap; }
 .lb.wait .tm { color: var(--wait-text); }
 .lb.fail .tm { color: var(--fail-text); }

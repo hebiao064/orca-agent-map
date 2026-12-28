@@ -26,6 +26,8 @@ const topFinder = (byId) => (agent) => {
   }
   return at
 }
+/** With those who broke off and left their work to another. */
+export const everyone = (agents) => agents.flatMap((agent) => [...agent.before, agent])
 const idMap = (agents) => new Map(agents.map((agent) => [agent.id, agent]))
 
 /** The agents of the workspace on screen with everyone in their teams, and the rest. */
@@ -41,7 +43,7 @@ export function splitByPlace(agents) {
  * Orca's own list has no shared id, but the moment an agent entered its state tells it apart.
  */
 export function seenFrom(snapshot, listed) {
-  const known = snapshot.agents.find((agent) => [agent, ...agent.before].some((who) => listed.some((one) => one.agent === who.kind && one.stateStartedAt === who.since)))
+  const known = snapshot.agents.find((agent) => everyone([agent]).some((who) => listed.some((one) => one.agent === who.kind && one.stateStartedAt === who.since)))
   return known ? { ...snapshot, focused: true, agents: snapshot.agents.map((agent) => ({ ...agent, here: agent.place === known.place })) } : null
 }
 
@@ -132,8 +134,17 @@ export function layout(snapshot, width, { now = snapshot.at, open = new Set(), f
   let y = g.hubY
   let bendAt = null
 
-  const place = (agent, place, nested = []) => {
-    const row = { agent, y, subs: [], ...place }
+  const place = (agent, start, nested = []) => {
+    // Everyone who broke off keeps a line that ends there; the next one branches off below it.
+    agent.before.forEach((one, i) => {
+      const room = g.river - g.flow / 2 - 74 - start.from
+      // Short of where lines usually end, so that the branch has room to curve away.
+      const end = S ? (start.stem?.x ?? Math.max(start.from + 2, g.river - 26)) : start.from + room / (agent.before.length - i + 1)
+      rows.push({ agent: one, y, subs: [], under: S ? 40 : 26, ...start, end })
+      start = { group: start.group, from: S ? end : end + 8, stem: { x: end, y } }
+      y += 64 + (width < 250 ? 18 : 0)
+    })
+    const row = { agent, y, subs: [], ...start }
     // At the very narrowest a time can take two lines.
     // How far its words reach below the line. Two times need a second row, except where the panel is wide enough for both.
     const second = isLate(agent, now) && (!S || width < 420) ? 20 : 0
@@ -154,7 +165,7 @@ export function layout(snapshot, width, { now = snapshot.at, open = new Set(), f
   }
   const foldRow = (key, { hidden, open: isOpen, folds: any }) => {
     if (!hidden && !(isOpen && any)) return
-    folds.push({ key, count: hidden, open: isOpen, y: y - (S ? 34 : 30), left: S ? null : (rows.at(-1)?.from ?? g.edge) + 8 })
+    folds.push({ key, count: hidden, open: isOpen, y: y - (S ? 34 : 30), left: S ? null : (rows.findLast((row) => !row.stem)?.from ?? g.edge) + 8 })
     y += S ? 28 : 26
   }
   const active = (lines) => lines.filter((agent) => agent.state !== 'done' && agent.state !== 'stopped')
@@ -182,8 +193,7 @@ export function layout(snapshot, width, { now = snapshot.at, open = new Set(), f
     const placeLines = (lines) => {
       for (const agent of lines) {
         const x = xOf(index) + (at.bend ? at.bend.by : 0)
-        // A line that changed hands needs room for the mark where it did.
-        const chamfer = S ? Math.min(g.chamfer, agent.before.length ? Math.max(4, g.river - 30 - x) : g.river - 14 - x) : g.chamfer
+        const chamfer = S ? Math.min(g.chamfer, g.river - 14 - x) : g.chamfer
         place(agent, { group: section.hub.id, index, x: xOf(index), top: at.y, bend: at.bend ?? null, chamfer, from: x + chamfer }, section.nested.get(agent.id))
         index++
       }

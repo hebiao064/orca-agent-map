@@ -160,19 +160,31 @@ test('every agent on the map can be opened and has details', () => {
   assert.doesNotMatch(drawCard(trip, [], textFor('zh'), NOW, 'red'), /会话/)
 })
 
-test('one job keeps one line when another agent takes it over', () => {
+test('a line that ended early branches into whoever took over', () => {
   const snapshot = relay('zh', NOW)
   assert.equal(countAgents(snapshot.agents, NOW).fail, 0)
-  for (const width of [280, 800]) {
-    const { html } = draw(snapshot, width, 'zh')
-    assert.match(html, /Codex 失败后接手/)
-    // Both lines that changed hands say so in two colours, the one before and the one now.
-    const colours = colourPicker()(snapshot.agents.flatMap((one) => [one.id, ...one.before.map((was) => was.id)]))
-    assert.ok(html.includes(`color-mix(in srgb,${colours('second')} 45%`) && html.includes(colours('ship')))
+  for (const width of [220, 280, 500, 800, 1200]) {
+    const { rows } = layout(snapshot, width, { now: NOW })
+    const at = rows.findIndex((row) => row.agent.id === 'first')
+    const [first, second, ship] = rows.slice(at, at + 3)
+    assert.deepEqual([second.agent.id, ship.agent.id], ['second', 'ship'])
+    // Only the first leaves the coordinator; the others start exactly where the one before stopped.
+    assert.deepEqual([first.top !== undefined, second.top, ship.top], [true, undefined, undefined])
+    assert.deepEqual([second.stem, ship.stem], [{ x: first.end, y: first.y }, { x: second.end, y: second.y }])
+    assert.ok(first.end > first.from && ship.stem.x < width)
   }
+  const { html } = draw(snapshot, 280, 'zh')
+  assert.match(html, /16 分钟前失败/)
+  assert.match(html, /Claude 接着做/)
+  // With room for it, the time stands beside the mark, clear of the line that goes down from there.
+  const wide = layout(snapshot, 800, { now: NOW }).rows.find((row) => row.agent.id === 'second')
+  const [, left, margin] = draw(snapshot, 800, 'zh').html.match(/data-id="second" aria[^>]*left:([\d.]+)px[^>]*>.*?margin-left:([\d.]+)px/)
+  assert.ok(Number(left) + Number(margin) >= wide.end + 10)
+  // One that Orca still lists under a title of its own keeps it.
+  const own = snapshot.agents.map((one) => (one.id === 'ship' ? { ...one, name: '重新打包' } : one))
+  assert.match(draw({ at: NOW, agents: own }, 280, 'zh').html, /重新打包/)
   const ship = snapshot.agents.find((one) => one.id === 'ship')
-  const card = drawCard(ship, snapshot.agents, textFor('zh'), NOW, 'red')
-  assert.match(card, /Grok.*40 分钟前中断.*Codex.*16 分钟前失败：安全检查拦下了这次回答/s)
+  assert.match(drawCard(ship, snapshot.agents, textFor('zh'), NOW, 'red'), /Grok.*40 分钟前中断.*Codex.*16 分钟前失败：安全检查拦下了这次回答/s)
   assert.match(drawCard({ ...ship, before: [{ ...ship.before[1], say: '<img src=x>' }] }, [], textFor('en'), NOW, 'red'), /&lt;img/)
 })
 
