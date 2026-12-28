@@ -71,7 +71,9 @@ orca plugin check .
 orca plugin test .
 ```
 
-## Credits
+## License and credits
+
+[MIT](LICENSE).
 
 Agent logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT License, Copyright (c)
 2023 LobeHub, [full text](src/panel/logos.LICENSE.txt)). The logos are trademarks of their owners.
